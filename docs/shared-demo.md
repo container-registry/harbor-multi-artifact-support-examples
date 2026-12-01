@@ -1,8 +1,10 @@
 # The shared demo
 
-`https://demo.container-registry.com` runs 8gcr 2.16. The
-screenshots and transcripts in this repository were taken there, and you can
-log in and look at the projects the examples create.
+`https://demo.container-registry.com` runs 8gcr 2.16. The screenshots and
+transcripts of the npm, Maven, Helm and Homebrew examples were taken there, and
+you can log in and look at the projects the examples create. The OCI images
+and end-to-end examples use Linked Projects; their transcripts come from an
+8gcr build with Linked Projects and show the host as `harbor.example.com`.
 
 It is a shared public instance: every account is an admin, so anyone can
 change or delete its projects, trusted issuers and robots. Run the examples
