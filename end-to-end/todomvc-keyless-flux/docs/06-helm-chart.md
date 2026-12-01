@@ -28,20 +28,22 @@ Error: execution error at (todomvc/templates/ui.yaml:18:20): no image tag: set i
 
 ## Push as OCI
 
-The chart goes into the same multi-project as the images:
+The chart goes into the same project as the images:
 
 ```bash
 printf '%s' "$TOKEN" | helm registry login $HOST -u jwt --password-stdin
 helm push "todomvc-$VERSION.tgz" "oci://$HOST/todomvc/charts"
 ```
 
+With the `publisher` token of [2. Maven](03-maven.md#build-and-deploy-keyless):
+
 ```console
-Pushed: demo.container-registry.com/todomvc/charts/todomvc:0.1.13
+$ helm push todomvc-0.1.3.tgz oci://$HOST/todomvc/charts
+Pushed: harbor.example.com/todomvc/charts/todomvc:0.1.3
 ```
 
-Because the chart is the multi-project's own content, `tags/list` returns its
-versions and Flux can follow a `semver` range. Content that only a sub-project
-holds is not listed ([Concepts](01-concepts.md#oci-one-multi-project)).
+The chart is `todomvc`'s own content, so `tags/list` returns its versions and
+Flux can follow a `semver` range ([Concepts](01-concepts.md#tags-and-version-ranges)).
 
 ## Next
 
