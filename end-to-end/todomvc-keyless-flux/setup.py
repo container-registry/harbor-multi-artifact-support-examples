@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Provision everything the TodoMVC example needs on an 8gcr 2.16 instance.
+"""Provision everything the TodoMVC example needs on an 8gcr instance with Linked Projects.
 
   setup.py        registry side and keyless CI (idempotent)
   setup.py kind   trust the current kind cluster (run after every `kind create cluster`)
 
 The default run creates, idempotently:
-  1. proxy-cache endpoints for npmjs.org, Maven Central and Docker Hub
-  2. read-only proxy-cache projects npmjs, maven-central and dockerhub
-  3. hosted projects todomvc-npm and todomvc-maven for what CI publishes
-  4. multi-project todomvc: holds the app images and the Helm chart, and resolves
-     anything it does not hold through its sub-project dockerhub (OCI only)
-  5. trusted issuer for GitHub Actions OIDC, audience = registry host
-  6. two secretless robots: todomvc-ci (push) for this repository's main branch,
+  1. proxy-cache endpoints for Maven Central, npmjs.org and Docker Hub
+  2. read-only proxy-cache projects maven-central, npmjs and dockerhub
+  3. the private project todomvc, which holds everything CI publishes (jar, npm
+     package, images, chart) and links the three proxy projects in that lookup
+     order, so every client resolves its dependencies from the same URL
+  4. trusted issuer for GitHub Actions OIDC, audience = registry host
+  5. two secretless robots: todomvc-ci (push) for this repository's main branch,
      and todomvc-ci-pr (pull only) for its pull_request runs
 The kind run reads the cluster's issuer and signing keys with kubectl and creates
 an offline trusted issuer plus the pull-only robot todomvc-k8s for the service
@@ -35,29 +35,29 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import harborlib as hl  # noqa: E402
 
-PROXIES = ["npmjs", "maven-central", "dockerhub"]  # from hl.SHARED_PROXIES
-# Public so `docker build`, which gets no credential, can resolve from them too.
-HOSTED_PROJECTS = ["todomvc-npm", "todomvc-maven"]
-MULTI_PROJECT = "todomvc"
-SUB_PROJECTS = [("dockerhub", 1)]
+# From hl.SHARED_PROXIES, in lookup order. Their formats do not overlap, so the
+# order only decides which proxy is asked first after todomvc itself.
+LINKS = ["maven-central", "npmjs", "dockerhub"]
+PROJECT = "todomvc"
+FEATURES = ["enable_commercial_linked_projects", "enable_commercial_multi_format_artifacts",
+            "enable_commercial_federated_robot_accounts"]
 CI_ISSUER = "github-actions"
 KIND_ISSUER = "kind-todomvc"
 K8S_SUBJECT = "system:serviceaccount:todomvc:todomvc"
 
 
 def setup_projects(h):
+    hl.say("Features")
+    hl.require_features(h, *FEATURES)
     hl.say("Registry endpoints (upstreams to cache from)")
-    ids = {n: hl.ensure_endpoint(h, n, *hl.SHARED_PROXIES[n][:2]) for n in PROXIES}
+    ids = {n: hl.ensure_endpoint(h, n, *hl.SHARED_PROXIES[n][:2]) for n in LINKS}
     hl.say("Proxy-cache projects (read-only)")
-    for n in PROXIES:
+    for n in LINKS:
         hl.ensure_proxy_project(h, n, n, ids[n], hl.SHARED_PROXIES[n][2])
-    hl.say("Hosted projects")
-    for name in HOSTED_PROJECTS:
-        hl.ensure_hosted_project(h, name)
-    hl.say("Multi-project")
-    # Private on purpose: the Kubernetes side has to prove it can authenticate.
-    hl.ensure_multi_project(h, MULTI_PROJECT, SUB_PROJECTS, public=False)
-    hl.ok(f"multi-project {MULTI_PROJECT} (private; own pushes first, then sub-projects by rank)")
+    hl.say("The project and its linked projects")
+    # Private on purpose: every client, including the Kubernetes side, has to authenticate.
+    hl.ensure_hosted_project(h, PROJECT, public=False)
+    hl.ensure_linked_projects(h, PROJECT, LINKS)
 
 
 def setup_ci(h, aud, repo):
@@ -70,20 +70,18 @@ def setup_ci(h, aud, repo):
         "offline_validation": False}, aud)
     hl.say("Secretless robots for CI")
     push = hl.ensure_federated_robot(h, "todomvc-ci", "Keyless CI publishing (GitHub Actions)", issuer_id,
-                                     hl.grant(hl.PUSH, MULTI_PROJECT, *HOSTED_PROJECTS))
+                                     hl.grant(hl.PUSH, PROJECT))
     # Only main may push. A pull_request token carries refs/pull/<n>/merge and never matches.
     hl.ensure_claims(h, issuer_id, push, {"repository": repo, "ref": "refs/heads/main"})
     pr = hl.ensure_federated_robot(h, "todomvc-ci-pr", "Keyless CI pull requests, read only (GitHub Actions)",
-                                   issuer_id, hl.grant(hl.PULL, MULTI_PROJECT, *HOSTED_PROJECTS))
+                                   issuer_id, hl.grant(hl.PULL, PROJECT))
     hl.ensure_claims(h, issuer_id, pr, {"repository": repo, "event_name": "pull_request"})
     hl.say("Done")
     host = urllib.parse.urlsplit(h.url).netloc
-    # v2.16.0 serves packages under /npm/ and /maven/; later builds move them to /pkg/<format>/.
-    pkg = h.url + os.environ.get("PKG_ROOT", "")
-    print(f"    images, chart -> {host}/{MULTI_PROJECT}/{{todo-api,todo-ui,charts/todomvc}}\n"
-          f"    base images   -> {host}/{MULTI_PROJECT}/library/<image> (via dockerhub)\n"
-          f"    npm           -> resolve {pkg}/npm/npmjs/, publish @todomvc/* to {pkg}/npm/todomvc-npm/\n"
-          f"    Maven         -> mirror {pkg}/maven/maven-central, deploy to {pkg}/maven/todomvc-maven\n"
+    print(f"    Maven         -> {h.url}/pkg/maven/{PROJECT} (mirror and deploy)\n"
+          f"    npm           -> {h.url}/pkg/npm/{PROJECT}/ (registry and publish)\n"
+          f"    images, chart -> {host}/{PROJECT}/{{todo-api,todo-ui,charts/todomvc}}\n"
+          f"    base images   -> {host}/{PROJECT}/library/<image>\n"
           f"    CI auth       -> GitHub OIDC token, audience {aud}, repository {repo}")
 
 
@@ -106,7 +104,7 @@ def setup_kind(h, aud, context):
         "issuer": discovery["issuer"], "offline_validation": True, "jwks_keys": jwks}, aud)
     hl.say("Secretless robot for the cluster")
     robot = hl.ensure_federated_robot(h, "todomvc-k8s", "Keyless pulls from Kubernetes (Flux and kubelet)",
-                                      issuer_id, hl.grant(hl.PULL, MULTI_PROJECT))
+                                      issuer_id, hl.grant(hl.PULL, PROJECT))
     hl.ensure_claims(h, issuer_id, robot, {"sub": K8S_SUBJECT})
     hl.say("Done")
     print(f"    kid(s) pinned: {', '.join(k['kid'] for k in jwks['keys'])}")
