@@ -20,7 +20,7 @@
   <properties>
     <java.version>21</java.version>
     <harbor.url>https://demo.container-registry.com</harbor.url>
-    <harbor.maven.project>todomvc-maven</harbor.maven.project>
+    <harbor.maven.project>todomvc</harbor.maven.project>
   </properties>
 
   <dependencies>
@@ -44,12 +44,13 @@
     </dependency>
   </dependencies>
 
-  <!-- Publishing target: the hosted project. The id matches the <server> in .mvn/settings.xml. -->
+  <!-- Publishing target: the same project the build resolves from. The id matches
+       the <server> in .mvn/settings.xml. -->
   <distributionManagement>
     <repository>
-      <id>8gcr-hosted</id>
-      <name>todomvc-maven on 8gcr</name>
-      <url>${harbor.url}/maven/${harbor.maven.project}</url>
+      <id>8gcr</id>
+      <name>todomvc on 8gcr</name>
+      <url>${harbor.url}/pkg/maven/${harbor.maven.project}</url>
     </repository>
   </distributionManagement>
 

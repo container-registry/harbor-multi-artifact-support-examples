@@ -3,22 +3,21 @@
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
 
-  <!-- All resolution goes through the read-only proxy of Maven Central. The build never
-       consumes artifacts from the hosted project, so it is not a resolution source here;
-       !8gcr-hosted only keeps an explicit -DremoteRepositories=8gcr-hosted::... (the
-       pipeline's read-back) from being redirected to the proxy. -->
+  <!-- Every dependency and plugin resolves from the todomvc project: its own
+       artifacts first, then its linked maven-central proxy. -->
   <mirrors>
     <mirror>
-      <id>8gcr-proxy</id>
-      <mirrorOf>*,!8gcr-hosted</mirrorOf>
-      <url>https://demo.container-registry.com/maven/maven-central</url>
+      <id>8gcr</id>
+      <mirrorOf>*</mirrorOf>
+      <url>https://demo.container-registry.com/pkg/maven/todomvc</url>
     </mirror>
   </mirrors>
 
   <servers>
-    <!-- Same id as distributionManagement in pom.xml: deploy credentials. -->
+    <!-- Same id as the mirror and distributionManagement in pom.xml, so reads and
+         the deploy use the same credential. todomvc is private. -->
     <server>
-      <id>8gcr-hosted</id>
+      <id>8gcr</id>
       <username>${env.HARBOR_USERNAME}</username>
       <password>${env.HARBOR_PASSWORD}</password>
     </server>
