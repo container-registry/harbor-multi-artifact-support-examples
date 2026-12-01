@@ -8,27 +8,25 @@ create, so it is safe to rerun.
 
 ## Requirements
 
-Transcripts and `HOST` are explained under [Run the setup script](#run-the-setup-script).
-
-8gcr 2.16 with *Multi-Format Artifacts* and *Federated Robot
-Accounts* enabled, both opt-in commercial features of 8gcr:
+8gcr with *Linked Projects*, *Multi-Format Artifacts* and *Federated Robot
+Accounts* enabled, all opt-in commercial features of 8gcr. `setup.py` checks
+them first:
 
 ```console
 $ curl -s -u "admin:$HARBOR_PASS" $HARBOR_URL/api/v2.0/features \
     | jq -r '.features[] | select(.section=="commercial" and .enabled) | .key'
-enable_commercial_branding
 enable_commercial_federated_robot_accounts
+enable_commercial_linked_projects
 enable_commercial_multi_format_artifacts
-enable_commercial_pgx_monitoring
 ```
 
 ## Run the setup script
 
 Run it against your own instance. On a shared one it would rewrite the claim
 rules of `todomvc-ci` and `todomvc-ci-pr` to your repository. The transcripts
-on these pages ran against the [shared demo](../../../docs/shared-demo.md),
-`https://demo.container-registry.com`; with your own instance the host in the
-output is yours. Commands use `HARBOR_URL` and `HOST=${HARBOR_URL#https://}`.
+on these pages ran against an 8gcr build with Linked Projects; the host is
+shown as `harbor.example.com`. Commands use `HARBOR_URL` and
+`HOST=${HARBOR_URL#https://}`.
 
 ```console
 $ export HARBOR_URL=https://harbor.example.com HARBOR_PASS=...   # your instance
@@ -36,47 +34,44 @@ $ HOST=${HARBOR_URL#https://}
 $ export API=$HARBOR_URL/api/v2.0      # used by the curl examples below
 $ ./setup.py
 
-==> Target: https://demo.container-registry.com (audience: demo.container-registry.com)
+==> Target: https://harbor.example.com (audience: harbor.example.com)
   ok authenticated
 
+==> Features
+  ok features enabled: enable_commercial_linked_projects, enable_commercial_multi_format_artifacts, enable_commercial_federated_robot_accounts
+
 ==> Registry endpoints (upstreams to cache from)
-  ok endpoint npmjs id=1 npm -> https://registry.npmjs.org
   ok endpoint maven-central id=2 maven -> https://repo1.maven.org/maven2
+  ok endpoint npmjs id=1 npm -> https://registry.npmjs.org
   ok endpoint dockerhub id=3 docker-hub -> https://hub.docker.com
 
 ==> Proxy-cache projects (read-only)
-  ok project npmjs (proxy cache of npmjs, public=true)
   ok project maven-central (proxy cache of maven-central, public=true)
+  ok project npmjs (proxy cache of npmjs, public=true)
   ok project dockerhub (proxy cache of dockerhub, public=false)
 
-==> Hosted projects
-  ok project todomvc-npm (hosted, public)
-  ok project todomvc-maven (hosted, public)
-
-==> Multi-project
-  ok todomvc -> sub-project dockerhub rank 1
-  ok multi-project todomvc (private; own pushes first, then sub-projects by rank)
+==> The project and its linked projects
+  ok project todomvc (hosted, private)
+  ok todomvc lookup order: todomvc -> maven-central -> npmjs -> dockerhub
 
 ==> Trusted issuer: GitHub Actions OIDC
-  ok trusted issuer github-actions id=1 https://token.actions.githubusercontent.com, audience demo.container-registry.com, online (follows key rotation)
+  ok trusted issuer github-actions id=1 https://token.actions.githubusercontent.com, audience harbor.example.com, online (follows key rotation)
 
 ==> Secretless robots for CI
   ok robot robot$todomvc-ci id=1 <- repository = container-registry/harbor-multi-artifact-support-examples, ref = refs/heads/main
   ok robot robot$todomvc-ci-pr id=2 <- repository = container-registry/harbor-multi-artifact-support-examples, event_name = pull_request
 
 ==> Done
-    images, chart -> demo.container-registry.com/todomvc/{todo-api,todo-ui,charts/todomvc}
-    base images   -> demo.container-registry.com/todomvc/library/<image> (via dockerhub)
-    npm           -> resolve https://demo.container-registry.com/npm/npmjs/, publish @todomvc/* to https://demo.container-registry.com/npm/todomvc-npm/
-    Maven         -> mirror https://demo.container-registry.com/maven/maven-central, deploy to https://demo.container-registry.com/maven/todomvc-maven
-    CI auth       -> GitHub OIDC token, audience demo.container-registry.com, repository container-registry/harbor-multi-artifact-support-examples
+    Maven         -> https://harbor.example.com/pkg/maven/todomvc (mirror and deploy)
+    npm           -> https://harbor.example.com/pkg/npm/todomvc/ (registry and publish)
+    images, chart -> harbor.example.com/todomvc/{todo-api,todo-ui,charts/todomvc}
+    base images   -> harbor.example.com/todomvc/library/<image>
+    CI auth       -> GitHub OIDC token, audience harbor.example.com, repository container-registry/harbor-multi-artifact-support-examples
 ```
 
-This run took 13 s. For your own fork, set `GITHUB_REPO=<owner>/<repo>` first.
-A rerun reconciles robot permissions and claim rules. On builds newer than
-v2.16.0, set `PKG_ROOT=/pkg` so the printed package URLs match.
-
-![Projects](images/portal-projects.png)
+A first run took 9 s, a rerun 6 s. For your own fork, set
+`GITHUB_REPO=<owner>/<repo>` first. A rerun reconciles the lookup order, robot
+permissions and claim rules, and stops if `todomvc` links anything else.
 
 ## What the script does, as API calls
 
@@ -94,38 +89,45 @@ curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/
 ```
 
 The endpoint type list in the portal (**Administration → Registries → New
-Endpoint**) does not offer npm or Maven on the demo, because it comes from
-`GET /replication/adapters`, which is filtered for replication. `POST
-/registries` accepts `npm`, `maven` and the other package types regardless.
+Endpoint**) comes from `GET /replication/adapters`, which is filtered for
+replication, so it may not offer npm or Maven. `POST /registries` accepts
+`npm`, `maven` and the other package types regardless.
 
-### Hosted projects
+### The project and its linked projects
 
-A plain project. npm and Maven publishing into it works without any
-package-type setting.
-
-```bash
-curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects" \
-  -d '{"project_name":"todomvc-npm","metadata":{"public":"true"}}'
-```
-
-### The multi-project
-
-`multi_project` is create-only and cannot be combined with `registry_id`.
-Sub-projects are added by name or id, with a rank:
+`todomvc` is a plain private project. Links are added by name, with the rank
+that sets the lookup order:
 
 ```bash
 curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects" \
-  -d '{"project_name":"todomvc","metadata":{"public":"false","multi_project":"true"}}'
-curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects/todomvc/subprojects" \
-  -d '{"sub_project_name":"dockerhub","rank":1}'
+  -d '{"project_name":"todomvc","metadata":{"public":"false"}}'
+for p in maven-central npmjs dockerhub; do
+  curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects/todomvc/linked-projects" \
+    -d "{\"linked_project_name\":\"$p\"}"     # an omitted rank appends
+done
 ```
 
 ```console
-$ curl -s -u "admin:$HARBOR_PASS" "$API/projects/todomvc/subprojects" | jq -c '.[]'
-{"sub_project_name":"dockerhub","rank":1,"is_proxy":true,...}
+$ curl -s -u "admin:$HARBOR_PASS" "$API/projects/todomvc/linked-projects" | jq -c '.[] | {rank, linked_project_name, proxy}'
+{"rank":1,"linked_project_name":"maven-central","proxy":true}
+{"rank":2,"linked_project_name":"npmjs","proxy":true}
+{"rank":3,"linked_project_name":"dockerhub","proxy":true}
+$ curl -s -u "admin:$HARBOR_PASS" "$API/projects/todomvc/linked-projects/lookup" | jq -c '.[] | .path'
+["todomvc"]
+["todomvc","maven-central"]
+["todomvc","npmjs"]
+["todomvc","dockerhub"]
 ```
 
-![Sub-projects of todomvc](images/portal-todomvc-subprojects.png)
+`PUT .../linked-projects/<linked project id>` with `{"rank": n}` moves a link;
+the others shift. Linking the private `dockerhub` needs project admin on both
+projects; the admin account has it. A proxy cache cannot link anything itself:
+
+```console
+$ curl -s -u "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects/npmjs/linked-projects" \
+    -d '{"linked_project_name":"dockerhub"}'
+{"errors":[{"code":"BAD_REQUEST","message":"proxy cache project npmjs cannot link other projects"}]}
+```
 
 ### Trusted issuer
 
@@ -166,19 +168,22 @@ and `iss` are rejected as claim rules because they belong to the issuer.
 
 ## Check it
 
+`todomvc` is private, so without a credential every path answers 401:
+
 ```console
-$ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' $HARBOR_URL/npm/npmjs/vue
-200 application/json
+$ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' $HARBOR_URL/pkg/npm/todomvc/vue
+401 application/json; charset=utf-8
 $ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
-    $HARBOR_URL/maven/maven-central/junit/junit/4.13.2/junit-4.13.2.pom
-200 text/xml
+    $HARBOR_URL/pkg/maven/todomvc/junit/junit/4.13.2/junit-4.13.2.pom
+401 application/json; charset=utf-8
 $ crane manifest $HOST/todomvc/library/nginx:alpine
 Error: fetching manifest ...: UNAUTHORIZED: unauthorized to access repository: todomvc/library/nginx, action: pull
 ```
 
-The last one is correct: `todomvc` is private. A JSON or XML answer is the
-success signal for the package URLs; an HTML answer means the path did not
-reach the package handler.
+With `-u "admin:$HARBOR_PASS"` the first two answer `200 application/json`
+and `200 text/xml`, served from the linked `npmjs` and `maven-central`
+proxies. A JSON or XML answer is the success signal for the package URLs; an
+HTML answer means the path did not reach the package handler.
 
 ## Next
 
