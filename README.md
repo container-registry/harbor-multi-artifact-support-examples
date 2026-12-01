@@ -13,7 +13,7 @@ material it pushes and pulls. Every transcript was run against
 | [TodoMVC, keyless, from source to Flux](end-to-end/todomvc-keyless-flux/README.md) | end to end | Maven, npm, OCI images, Helm | yes: GitHub OIDC, Kubernetes ServiceAccount tokens | available |
 | [npm](artifact-types/npm/README.md) | artifact type | npm | no | available |
 | [Maven](artifact-types/maven/README.md) | artifact type | Maven | no | available |
-| [OCI images](artifact-types/oci-images/README.md) | artifact type | OCI images, Docker Hub proxy via multi-project | no | available |
+| [OCI images](artifact-types/oci-images/README.md) | artifact type | OCI images, Docker Hub proxy via a linked project | no | available |
 | [Helm](artifact-types/helm/README.md) | artifact type | Helm charts (OCI) | no | available |
 | [Homebrew](artifact-types/homebrew/README.md) | artifact type | Homebrew bottles and metadata (proxy) | no | available |
 | PyPI | artifact type | PyPI | n/a | planned |
@@ -27,8 +27,8 @@ into a delivery flow. New levels get their own top-level directory, see
 
 ## Concepts
 
-[docs/concepts.md](docs/concepts.md): hosted, proxy-cache and multi-projects,
-their limits in 2.16, and the keyless trust chain of trusted issuers and
+[docs/concepts.md](docs/concepts.md): hosted and proxy-cache projects, linked
+projects and their limits, and the keyless trust chain of trusted issuers and
 secretless robots.
 
 ## Layout
@@ -46,9 +46,9 @@ lib/harborlib.py        provisioning helpers every setup.py imports
 
 ## Requirements
 
-8gcr 2.16 with *Multi-Format Artifacts* enabled, and *Federated
-Robot Accounts* for the keyless examples. Both are opt-in commercial features of
-8gcr. Setup scripts need Python 3.10+ with
+8gcr 2.16 with *Package Repositories* enabled, *Linked Projects* (8gcr 2.17)
+for the OCI image and end-to-end examples, and *Federated Robot Accounts* for
+the keyless examples. All are opt-in commercial features of 8gcr. Setup scripts need Python 3.10+ with
 the standard library only, and read `HARBOR_URL`, `HARBOR_USER` (default
 `admin`) and `HARBOR_PASS`. Each example lists its other tools; for instance
 the end-to-end example's `setup.py kind` also calls `kubectl`.

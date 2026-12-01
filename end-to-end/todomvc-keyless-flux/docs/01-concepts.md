@@ -1,8 +1,8 @@
-# Concepts: layout, multi-project, trust chain
+# Concepts: layout, linked projects, trust chain
 
 [README](../README.md) · [Setup →](02-setup.md)
 
-## Three kinds of project
+## Two kinds of project, and links
 
 **Proxy cache.** A project bound at creation to a *registry endpoint* (an
 upstream such as npmjs.org). It serves what it holds and fetches a miss from
@@ -12,16 +12,15 @@ upstream, storing it for the next request. Here every proxy cache is read-only.
 a plain project serves npm and Maven as well as OCI; no package-type setting is
 needed.
 
-**Multi-project** (new in 2.16, beta). A project created with
-`metadata.multi_project=true` that references other projects as ranked
-*sub-projects*. A pull from it resolves in this order:
+**Linked projects** (8gcr 2.17, beta). Any project can link other projects in
+rank order. A pull from it resolves in this order:
 
-1. the multi-project's own content,
-2. each sub-project by rank, and for a proxy-cache sub-project also its upstream.
+1. the project's own content,
+2. each linked project by rank, and for a linked proxy cache also its upstream.
 
-Pushes always land in the multi-project itself. Authorization is checked
-against the multi-project only, so a client that may pull from it reads
-sub-project content without any grant on the sub-project.
+Pushes always land in the project itself. Authorization is checked against the
+project named in the pull, so a client that may pull from it reads linked
+content without any grant on the linked project.
 
 ## The layout, and why
 
@@ -31,65 +30,65 @@ sub-project content without any grant on the sub-project.
 | `todomvc-maven` | hosted, public | the `todo-api` jar |
 | `npmjs` | proxy, read-only, public | npmjs.org |
 | `todomvc-npm` | hosted, public | the `@todomvc/todo-ui` package |
-| `todomvc` | multi-project, private | `todo-api` and `todo-ui` images, `charts/todomvc`; Docker Hub through its sub-project |
+| `todomvc` | hosted, private, links `dockerhub` | `todo-api` and `todo-ui` images, `charts/todomvc`; Docker Hub through the link |
 | `dockerhub` | proxy, read-only, private | Docker Hub |
 
 ```mermaid
 flowchart LR
-    C["docker, helm, Flux, kubelet<br/>demo.container-registry.com/todomvc/..."] --> M["todomvc<br/>multi-project, private"]
+    C["docker, helm, Flux, kubelet<br/>demo.container-registry.com/todomvc/..."] --> M["todomvc<br/>private, links dockerhub"]
     M -- "1. own content: todo-api, todo-ui, charts/todomvc" --> M
     M -- "2. rank 1: library/nginx, library/maven, ..." --> D["dockerhub<br/>proxy of Docker Hub"]
 ```
 
-### OCI: one multi-project
+### OCI: one project with a link
 
 CI pushes `todo-api`, `todo-ui` and `charts/todomvc` to `todomvc`, and the
 Dockerfiles take their base images from `todomvc/library/...`, which the
-multi-project serves from its `dockerhub` sub-project. Clients have one URL
+project serves through its link to `dockerhub`. Clients have one URL
 for the app and everything it is built on, and Flux and the kubelet need one
 pull grant.
 
-The app images and the chart are pushed into the multi-project itself rather
-than into a hosted sub-project. Pushes to a multi-project stay there and are
-always served first, so a hosted sub-project would only add a second URL. It
-would also break version ranges: `tags/list` on a multi-project lists only its
-own tags, not those of its sub-projects. Measured with a pull token for
-`todomvc`:
+The app images and the chart are pushed into `todomvc` itself rather than
+into a second, linked hosted project. Pushes stay in `todomvc` and are always
+served first, so another linked project would only add a second URL. Version
+ranges also stay simple: `tags/list` lists what `todomvc` and its linked
+projects store, and for the `dockerhub` proxy that is only what was already
+cached, not every upstream tag. Measured on a 2.17 build with a pull token
+for `todomvc`, right after `nginx:alpine` was pulled through it and before the
+`dockerhub` cache had stored it:
 
 ```console
 $ HOST=${HARBOR_URL#https://}
 $ SA=$(kubectl -n todomvc create token todomvc --audience $HOST)      # see 7. Flux deploy
 $ tok() { curl -s -u "jwt:$SA" "$HARBOR_URL/service/token?service=harbor-registry&scope=repository:$1:pull" | jq -r .token; }
-$ curl -H "Authorization: Bearer $(tok todomvc/charts/todomvc)" $HARBOR_URL/v2/todomvc/charts/todomvc/tags/list
-{"name":"todomvc/charts/todomvc","tags":["0.1.12","0.1.13"]}
 $ curl -H "Authorization: Bearer $(tok todomvc/library/nginx)" $HARBOR_URL/v2/todomvc/library/nginx/tags/list
 {"errors":[{"code":"NOT_FOUND","message":"repository todomvc/library/nginx not found"}]}
 ```
 
 `todomvc/library/nginx:alpine` pulls fine through the same project. Only the
 listing is missing. Flux's `semver` range on the chart works because the chart
-is the multi-project's own content. Never point a range at an artifact that
-only a sub-project holds.
+is `todomvc`'s own content. Never point a range at an artifact that only a
+linked proxy cache holds.
 
 ### npm and Maven: a proxy and a hosted project per format
 
-Two facts of 2.16 decide this.
+Two facts decide this.
 
-**Multi-project resolution is OCI only.** It is wired into the `/v2/`
-manifest and blob routes. The npm and Maven handlers resolve exactly one
-project and never consult sub-projects. The API still accepts a package proxy
-as a sub-project, so this is easy to get wrong:
+**Linked project lookup is OCI only.** It is wired into the `/v2/` routes.
+The npm and Maven handlers resolve exactly one project and never consult
+linked projects. The API still accepts a package proxy as a link, so this is
+easy to get wrong (measured on a 2.17 build, where packages live under `/pkg/`):
 
 ```console
 $ curl -s -u "admin:$PASS" -X POST "$API/projects" -H 'Content-Type: application/json' \
-    -d '{"project_name":"probe-multi-npm","metadata":{"public":"true","multi_project":"true"}}' -w '%{http_code}\n'
+    -d '{"project_name":"probe-linked-npm","metadata":{"public":"true"}}' -w '%{http_code}\n'
 201
-$ curl -s -u "admin:$PASS" -X POST "$API/projects/probe-multi-npm/subprojects" -H 'Content-Type: application/json' \
-    -d '{"sub_project_name":"npmjs","rank":1}' -w '%{http_code}\n'
+$ curl -s -u "admin:$PASS" -X POST "$API/projects/probe-linked-npm/linked-projects" -H 'Content-Type: application/json' \
+    -d '{"linked_project_name":"npmjs","rank":1}' -w '%{http_code}\n'
 201
-$ curl -s -w ' %{http_code}\n' $HARBOR_URL/npm/probe-multi-npm/vue
+$ curl -s -w ' %{http_code}\n' $HARBOR_URL/pkg/npm/probe-linked-npm/vue
 {"error":"package not found"} 404
-$ curl -s -o /dev/null -w '%{http_code}\n' $HARBOR_URL/npm/npmjs/vue
+$ curl -s -o /dev/null -w '%{http_code}\n' $HARBOR_URL/pkg/npm/npmjs/vue
 200
 ```
 

@@ -10,16 +10,15 @@ create, so it is safe to rerun.
 
 Transcripts and `HOST` are explained under [Run the setup script](#run-the-setup-script).
 
-8gcr 2.16 with *Multi-Format Artifacts* and *Federated Robot
-Accounts* enabled, both opt-in commercial features of 8gcr:
+8gcr 2.17 with *Package Repositories*, *Linked Projects* and *Federated Robot
+Accounts* enabled, all opt-in commercial features of 8gcr:
 
 ```console
 $ curl -s -u "admin:$HARBOR_PASS" $HARBOR_URL/api/v2.0/features \
     | jq -r '.features[] | select(.section=="commercial" and .enabled) | .key'
-enable_commercial_branding
 enable_commercial_federated_robot_accounts
-enable_commercial_multi_format_artifacts
-enable_commercial_pgx_monitoring
+enable_commercial_linked_projects
+enable_commercial_package_repositories
 ```
 
 ## Run the setup script
@@ -53,9 +52,10 @@ $ ./setup.py
   ok project todomvc-npm (hosted, public)
   ok project todomvc-maven (hosted, public)
 
-==> Multi-project
-  ok todomvc -> sub-project dockerhub rank 1
-  ok multi-project todomvc (private; own pushes first, then sub-projects by rank)
+==> Linked projects
+  ok project todomvc (hosted, private)
+  ok todomvc links dockerhub at rank 1
+  ok todomvc lookup order: todomvc -> dockerhub
 
 ==> Trusted issuer: GitHub Actions OIDC
   ok trusted issuer github-actions id=1 https://token.actions.githubusercontent.com, audience demo.container-registry.com, online (follows key rotation)
@@ -66,12 +66,13 @@ $ ./setup.py
 
 ==> Done
     images, chart -> demo.container-registry.com/todomvc/{todo-api,todo-ui,charts/todomvc}
-    base images   -> demo.container-registry.com/todomvc/library/<image> (via dockerhub)
+    base images   -> demo.container-registry.com/todomvc/library/<image> (linked dockerhub)
     npm           -> resolve https://demo.container-registry.com/npm/npmjs/, publish @todomvc/* to https://demo.container-registry.com/npm/todomvc-npm/
     Maven         -> mirror https://demo.container-registry.com/maven/maven-central, deploy to https://demo.container-registry.com/maven/todomvc-maven
     CI auth       -> GitHub OIDC token, audience demo.container-registry.com, repository container-registry/harbor-multi-artifact-support-examples
 ```
 
+The *Linked projects* lines come from a 2.17 build; the demo still runs 2.16.
 This run took 13 s. For your own fork, set `GITHUB_REPO=<owner>/<repo>` first.
 A rerun reconciles robot permissions and claim rules. On builds newer than
 v2.16.0, set `PKG_ROOT=/pkg` so the printed package URLs match.
@@ -108,24 +109,27 @@ curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/
   -d '{"project_name":"todomvc-npm","metadata":{"public":"true"}}'
 ```
 
-### The multi-project
+### The linked project
 
-`multi_project` is create-only and cannot be combined with `registry_id`.
-Sub-projects are added by name or id, with a rank:
+`todomvc` is a plain private project. Links are added by project name, with a
+rank; an omitted rank appends. Linking needs the linked-project permission on
+both projects:
 
 ```bash
 curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects" \
-  -d '{"project_name":"todomvc","metadata":{"public":"false","multi_project":"true"}}'
-curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects/todomvc/subprojects" \
-  -d '{"sub_project_name":"dockerhub","rank":1}'
+  -d '{"project_name":"todomvc","metadata":{"public":"false"}}'
+curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects/todomvc/linked-projects" \
+  -d '{"linked_project_name":"dockerhub","rank":1}'
 ```
 
 ```console
-$ curl -s -u "admin:$HARBOR_PASS" "$API/projects/todomvc/subprojects" | jq -c '.[]'
-{"sub_project_name":"dockerhub","rank":1,"is_proxy":true,...}
+$ curl -s -u "admin:$HARBOR_PASS" "$API/projects/todomvc/linked-projects" | jq -c '.[]'
+{"linked_project_id":184,"linked_project_name":"dockerhub","project_id":189,"project_name":"todomvc","proxy":true,"rank":1,...}
+$ curl -s -u "admin:$HARBOR_PASS" "$API/projects/todomvc/linked-projects/lookup" | jq -c '[.[].project_name]'
+["todomvc","dockerhub"]
 ```
 
-![Sub-projects of todomvc](images/portal-todomvc-subprojects.png)
+The portal shows the same under **Projects → todomvc → Linked Projects**.
 
 ### Trusted issuer
 

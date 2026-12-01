@@ -29,7 +29,7 @@ flowchart LR
       MH["todomvc-maven<br/>hosted"]
       NP["npmjs<br/>proxy, read-only"]
       NH["todomvc-npm<br/>hosted"]
-      T["todomvc<br/>multi-project:<br/>images + chart"]
+      T["todomvc<br/>images + chart,<br/>links dockerhub"]
       D["dockerhub<br/>proxy, read-only"]
     end
     subgraph K["Kubernetes (kind)"]
@@ -40,7 +40,7 @@ flowchart LR
     MVN -- jar --> MH
     NP -- dependencies --> NPM
     NPM -- "@todomvc/todo-ui" --> NH
-    T -. "base images via sub-project" .-> D
+    T -. "base images via link" .-> D
     T -- base images --> IMG
     IMG -- todo-api, todo-ui --> T
     CH -- charts/todomvc --> T
@@ -56,16 +56,16 @@ flowchart LR
 | `todomvc-maven` | hosted, public | Maven `distributionManagement` (id `8gcr-hosted`) |
 | `npmjs` | proxy cache of npmjs.org, read-only, public | `.npmrc` `registry=` |
 | `todomvc-npm` | hosted, public | `.npmrc` `@todomvc:registry=` |
-| `todomvc` | multi-project, private | push and pull of images and the Helm chart; base images through it |
-| `dockerhub` | proxy cache of Docker Hub, read-only, private | only as sub-project of `todomvc` |
+| `todomvc` | hosted, private, links `dockerhub` | push and pull of images and the Helm chart; base images through it |
+| `dockerhub` | proxy cache of Docker Hub, read-only, private | only through the link from `todomvc` |
 
-Multi-project resolution in 2.16 works for OCI artifacts only, so npm and Maven
+Linked project lookup works for OCI artifacts only, so npm and Maven
 use a proxy and a hosted project each. [01: Concepts](docs/01-concepts.md#the-layout-and-why)
 has the reasons and the evidence.
 
 ## Prerequisites
 
-- 8gcr 2.16 with *Multi-Format Artifacts* and *Federated Robot Accounts* enabled (opt-in commercial features of 8gcr), and admin credentials
+- 8gcr 2.17 with *Package Repositories*, *Linked Projects* and *Federated Robot Accounts* enabled (opt-in commercial features of 8gcr), and admin credentials
 - a fork of this repository with GitHub Actions enabled
 - Docker, kind 0.33+, kubectl, Python 3.10+
 - for local builds: JDK 21 and Maven 3.9, Node 22
@@ -92,11 +92,11 @@ The sections follow the flow. Paths and headings are stable for linking.
 
 | Step | Page |
 |---|---|
-| Concepts | [docs/01-concepts.md](docs/01-concepts.md): layout, multi-project, trust chain |
+| Concepts | [docs/01-concepts.md](docs/01-concepts.md): layout, linked projects, trust chain |
 | 1. Setup | [docs/02-setup.md](docs/02-setup.md): `setup.py`, the API calls behind it |
 | 2. Maven | [docs/03-maven.md](docs/03-maven.md): resolve through the proxy, deploy to hosted, resolve it back |
 | 3. npm | [docs/04-npm.md](docs/04-npm.md): the same for npm, with a scoped package |
-| 4. Images | [docs/05-images.md](docs/05-images.md): base images through the multi-project, push the app images |
+| 4. Images | [docs/05-images.md](docs/05-images.md): base images through the linked proxy, push the app images |
 | 5. Helm chart | [docs/06-helm-chart.md](docs/06-helm-chart.md): package and push the chart as OCI |
 | 6. Pipeline | [docs/07-pipeline.md](docs/07-pipeline.md): the GitHub Actions workflows, tokens, robots, timings |
 | 7. Flux deploy | [docs/08-flux-deploy.md](docs/08-flux-deploy.md): kind, offline trusted issuer, Flux and kubelet without secrets |

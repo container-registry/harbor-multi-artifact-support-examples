@@ -3,9 +3,9 @@
 [← 3. npm](04-npm.md) · [5. Helm chart →](06-helm-chart.md)
 
 Both apps are built into container images. Their base images come through the
-`todomvc` multi-project, and the app images are pushed into it.
+`todomvc` project, and the app images are pushed into it.
 
-## Base images through the multi-project
+## Base images through the linked proxy
 
 Both Dockerfiles take the base image registry from a build argument:
 
@@ -17,12 +17,12 @@ FROM ${BASE_REGISTRY}/eclipse-temurin:21-jre-alpine
 ```
 
 CI sets `BASE_REGISTRY=demo.container-registry.com/todomvc/library`. A pull of
-`todomvc/library/maven` misses in `todomvc` itself and is served by its
-`dockerhub` sub-project from Docker Hub. The default stays `docker.io/library`
+`todomvc/library/maven` misses in `todomvc` itself and is served through its
+link to the `dockerhub` proxy from Docker Hub. The default stays `docker.io/library`
 so that a plain `docker build` works for someone without a token: `todomvc` is
 private.
 
-A pull through the multi-project with a token that has a grant on `todomvc`
+A pull through `todomvc` with a token that has a grant on `todomvc`
 only (here the cluster's ServiceAccount token, see
 [7. Flux deploy](08-flux-deploy.md)):
 
@@ -91,17 +91,7 @@ bfa6cd622e89eddf64c7845059ce0d64f7ac1f6f: digest: sha256:d5f3dbc92d66cbaa4a814bd
 The `todo-api` build took 5 min 56 s, of which Maven inside the image took
 4:43; `todo-ui` took 51 s.
 
-![Repositories of the todomvc multi-project](images/portal-todomvc-repositories.png)
-
-## A note on misses
-
-A pull that misses the multi-project's own content asks each proxy sub-project's
-upstream. That includes the existence check `docker push` makes before
-uploading a new tag: pushing `todomvc/todo-ui:<sha>` made core ask Docker Hub
-for `todo-ui:<sha>`, visible in the core log as
-`failed to check remote manifest todo-ui:<sha> for sub-project dockerhub: http status code: 401`.
-Image names pushed to a multi-project are therefore sent to its proxy
-upstreams.
+![Repositories of the todomvc project](images/portal-todomvc-repositories.png)
 
 ## Next
 

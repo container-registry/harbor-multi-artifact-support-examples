@@ -23,7 +23,7 @@ env:
   # v2.16.0 serves /npm/ and /maven/; later builds move them to /pkg/npm/ and /pkg/maven/.
   NPM_HOSTED: https://demo.container-registry.com/npm/todomvc-npm/
   MAVEN_HOSTED: https://demo.container-registry.com/maven/todomvc-maven
-  # The multi-project: app images, the Helm chart, and Docker Hub through its sub-project.
+  # App images, the Helm chart, and Docker Hub through the linked dockerhub proxy.
   OCI_PROJECT: demo.container-registry.com/todomvc
 
 jobs:
@@ -138,8 +138,8 @@ jobs:
           context: end-to-end/todomvc-keyless-flux/apps/${{ matrix.app }}
           load: true
           provenance: false
-          # Base images resolve through the multi-project, which serves them from its
-          # Docker Hub sub-project. The login above is what lets buildx read it.
+          # Base images resolve through todomvc, which serves them from its
+          # linked Docker Hub proxy. The login above is what lets buildx read it.
           build-args: |
             BASE_REGISTRY=${{ env.OCI_PROJECT }}/library
           tags: |
