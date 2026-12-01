@@ -1,8 +1,6 @@
-target/
+target/*
+!target/todo-api-*.jar
 .git/
 .gitignore
 Dockerfile
 .dockerignore
-*.iml
-.idea/
-.vscode/

@@ -4,9 +4,9 @@ Vue 3 TodoMVC frontend, adapted from the [official TodoMVC Vue example](https://
 `localStorage` persistence is replaced by a REST backend, and `vue-router` by a
 plain `hashchange` listener.
 
-It exists as demo scaffolding for the Harbor multi-artifact examples: it consumes
-npm packages through a Harbor proxy-cache project and is itself published as an
-npm package to a Harbor hosted npm registry.
+It exists as demo scaffolding for the 8gcr examples: it installs its npm
+packages from the `todomvc` project, which looks in its linked npmjs proxy for
+anything it does not hold, and is itself published to the same project.
 
 ## API contract
 
@@ -34,12 +34,13 @@ npm run preview
 
 ## Registry
 
-The committed `.npmrc` resolves packages through the `npmjs` proxy project and
-the `@todomvc` scope through the hosted `todomvc-npm` project on the demo; see
-[docs/04-npm.md](../../docs/04-npm.md). The
+The committed `.npmrc` points every package, including the `@todomvc` scope,
+at the private `todomvc` project and reads the credential from `HARBOR_AUTH`
+(base64 of `jwt:<token>`); see [docs/04-npm.md](../../docs/04-npm.md). The
 lockfile's `resolved` URLs name `registry.npmjs.org`, and npm rewrites them to
 the configured registry.
 
 The API base URL comes from `VITE_API_BASE` at build time. Unset (`npm run dev`)
-it is `http://localhost:8080`; the image sets it empty, so the bundle calls
-`/api` on its own origin and nginx forwards that to `API_UPSTREAM`.
+it is `http://localhost:8080`; `.env.production` sets it empty for
+`npm run build`, so the bundle calls `/api` on its own origin and nginx in the
+image forwards that to `API_UPSTREAM`.
