@@ -65,7 +65,7 @@ has the reasons and the evidence.
 
 ## Prerequisites
 
-- 8gcr 2.17 with *Package Repositories*, *Linked Projects* and *Federated Robot Accounts* enabled (opt-in commercial features of 8gcr), and admin credentials
+- your own 8gcr 2.17 instance with *Package Repositories*, *Linked Projects* and *Federated Robot Accounts* enabled (opt-in commercial features of 8gcr), and admin credentials. The shared demo still runs 2.16 and has no Linked Projects API, so `setup.py` stops there.
 - a fork of this repository with GitHub Actions enabled
 - Docker, kind 0.33+, kubectl, Python 3.10+
 - for local builds: JDK 21 and Maven 3.9, Node 22
@@ -156,4 +156,5 @@ paths move from `/npm/` and `/maven/` to `/pkg/npm/` and `/pkg/maven/`; the same
 files carry them.
 
 Every command in the docs was run against the demo (v2.16.0) on 2026-11-20 and
-the output shown is what it printed, trimmed.
+the output shown is what it printed, trimmed. The linked-project steps were run
+against a local 2.17 build on 2026-12-01, since the demo has no Linked Projects yet.

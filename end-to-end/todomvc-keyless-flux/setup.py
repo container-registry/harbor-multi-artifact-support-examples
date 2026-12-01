@@ -21,8 +21,10 @@ Existing objects are checked against what this script would create; a mismatch
 stops with instructions instead of reporting success.
 
 Usage:
-  HARBOR_URL=https://demo.container-registry.com HARBOR_PASS=... ./setup.py
-  HARBOR_URL=https://demo.container-registry.com HARBOR_PASS=... ./setup.py kind
+  HARBOR_URL=https://harbor.example.com HARBOR_PASS=... ./setup.py
+  HARBOR_URL=https://harbor.example.com HARBOR_PASS=... ./setup.py kind
+Run it against your own 2.17 instance, not the shared demo: it rewrites claim
+rules, and the demo still runs 2.16 without Linked Projects.
 """
 import argparse
 import json

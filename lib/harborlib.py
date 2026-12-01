@@ -135,7 +135,8 @@ def ensure_hosted_project(h, name, public=True):
     want = str(public).lower()
     p = h.project(name, {"metadata": {"public": want}})
     meta = p.get("metadata") or {}
-    if p.get("registry_id") or meta.get("public") != want:
+    # multi_project marks a project from before Linked Projects; it cannot be converted.
+    if p.get("registry_id") or meta.get("multi_project") == "true" or meta.get("public") != want:
         die(f"project {name} must be a plain project with public={want}. Delete or fix it and re-run.")
     ok(f"project {name} (hosted, {'public' if public else 'private'})")
 

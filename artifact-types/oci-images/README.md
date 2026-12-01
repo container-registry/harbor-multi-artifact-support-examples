@@ -12,7 +12,7 @@ itself, Docker Hub. See
 ## Prerequisites
 
 - 8gcr 2.17 with *Linked Projects* (an opt-in commercial feature of 8gcr) enabled, admin credentials
-- Docker, Python 3.10+
+- Podman or Docker (the transcripts use Podman; Docker takes the same commands without `--tls-verify`), Python 3.10+ with the standard library only
 
 ## Setup
 
