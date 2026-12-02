@@ -49,7 +49,7 @@
     <repository>
       <id>8gcr-hosted</id>
       <name>todomvc-maven on 8gcr</name>
-      <url>${harbor.url}/maven/${harbor.maven.project}</url>
+      <url>${harbor.url}/pkg/maven/${harbor.maven.project}</url>
     </repository>
   </distributionManagement>
 
