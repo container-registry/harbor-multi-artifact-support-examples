@@ -26,7 +26,7 @@ def provision(h):
     hl.robot_with_secret(h, "example-maven", "Maven example: deploy to example-maven",
                          hl.grant(hl.PUSH, HOSTED), Path(__file__).parent / ".robot.env")
     if linked:
-        print(f"    resolve and publish -> {hl.pkg_url(h, 'maven', HOSTED)}")
+        print(f"    resolve and publish -> {hl.pkg_url(h, 'maven', HOSTED, '/pkg')}")
     else:
         print(f"    resolve -> {hl.pkg_url(h, 'maven', 'maven-central')}\n    publish -> {hl.pkg_url(h, 'maven', HOSTED)}")
 

@@ -142,7 +142,10 @@ def ensure_hosted_project(h, name, public=True):
 
 
 def has_linked_projects(h):
-    """True when Linked Projects is on. False on builds without it (before 8gcr 2.17)."""
+    """True when Linked Projects is on, False on builds without it (before 8gcr 2.17).
+
+    Stops when the build has it but it is turned off.
+    """
     code, body = h.call("GET", "/features", expect=(200, 404))
     feature = next((f for f in (body or {}).get("features", []) if code == 200
                     and f["key"] == "enable_commercial_linked_projects"), None)
@@ -158,6 +161,8 @@ def ensure_linked_project(h, name, links, public=False):
     linked project by rank. Lookups follow links of linked projects too, within
     the lookup and depth limits under Administration -> Configuration -> System Settings.
     """
+    if not has_linked_projects(h):
+        die("this build has no Linked Projects; they need 8gcr 2.17.")
     ensure_hosted_project(h, name, public)
     _, have = h.call("GET", f"/projects/{name}/linked-projects")
     have = {r["linked_project_name"]: r for r in have or []}
@@ -173,7 +178,11 @@ def ensure_linked_project(h, name, links, public=False):
                    {"rank": rank})
         ok(f"{name} links {link} at rank {rank}")
     _, lookup = h.call("GET", f"/projects/{name}/linked-projects/lookup")
-    ok(f"{name} lookup order: {' -> '.join(e['project_name'] for e in lookup or [])}")
+    order = [e["project_name"] for e in lookup or []]
+    # Links of linked projects may extend the order; the start must be ours.
+    if order[:len(links) + 1] != [name, *links]:
+        die(f"{name} lookup order is {order}, expected it to start with {[name, *links]}.")
+    ok(f"{name} lookup order: {' -> '.join(order)}")
 
 
 def ensure_issuer(h, name, body, aud):
@@ -275,9 +284,10 @@ def robot_with_secret(h, name, desc, perms, env_file):
     return full_name, secret
 
 
-def pkg_url(h, fmt, project):
+def pkg_url(h, fmt, project, root=None):
     """Package endpoint URL. v2.16.0 serves /<fmt>/; later builds /pkg/<fmt>/ (set PKG_ROOT=/pkg)."""
-    return f"{h.url}{os.environ.get('PKG_ROOT', '')}/{fmt}/{project}"
+    root = os.environ.get("PKG_ROOT", "") if root is None else root
+    return f"{h.url}{root}/{fmt}/{project}"
 
 
 def write_secret_file(path, content):

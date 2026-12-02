@@ -26,7 +26,7 @@ def provision(h):
     hl.robot_with_secret(h, "example-npm", "npm example: publish to example-npm",
                          hl.grant(hl.PUSH, HOSTED), Path(__file__).parent / ".robot.env")
     if linked:
-        print(f"    resolve and publish -> {hl.pkg_url(h, 'npm', HOSTED)}/")
+        print(f"    resolve and publish -> {hl.pkg_url(h, 'npm', HOSTED, '/pkg')}/")
     else:
         print(f"    resolve -> {hl.pkg_url(h, 'npm', 'npmjs')}/\n    publish -> {hl.pkg_url(h, 'npm', HOSTED)}/")
 
