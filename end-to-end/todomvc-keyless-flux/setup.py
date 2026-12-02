@@ -9,7 +9,7 @@ The default run creates, idempotently:
   2. read-only proxy-cache projects npmjs, maven-central and dockerhub
   3. hosted projects todomvc-npm and todomvc-maven for what CI publishes
   4. project todomvc: holds the app images and the Helm chart, and links
-     dockerhub, so image pulls it cannot serve itself look there (OCI only)
+     dockerhub, so image pulls it cannot serve itself look there
   5. trusted issuer for GitHub Actions OIDC, audience = registry host
   6. two secretless robots: todomvc-ci (push) for this repository's main branch,
      and todomvc-ci-pr (pull only) for its pull_request runs
