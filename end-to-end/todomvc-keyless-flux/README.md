@@ -5,8 +5,8 @@
 [← Example catalogue](../../README.md)
 
 The complete, runnable example of [8gears Container Registry (8gcr)](https://container-registry.com/8gcr)
-2.16 as the only artifact store of a project, run against
-`https://demo.container-registry.com`. A Java/Maven backend and
+2.17 as the only artifact store of a project, written for
+`https://demo.container-registry.com` once it runs 2.17. A Java/Maven backend and
 an npm frontend are built in GitHub Actions, packaged as container images and a
 Helm chart, and deployed by Flux to a Kubernetes cluster. Every dependency comes
 through Harbor, every artifact goes into Harbor, and no registry secret is
@@ -25,10 +25,10 @@ flowchart LR
       CH["helm package / push"]
     end
     subgraph H["demo.container-registry.com"]
+      MH["todomvc-maven<br/>hosted, links maven-central"]
       MP["maven-central<br/>proxy, read-only"]
-      MH["todomvc-maven<br/>hosted"]
+      NH["todomvc-npm<br/>hosted, links npmjs"]
       NP["npmjs<br/>proxy, read-only"]
-      NH["todomvc-npm<br/>hosted"]
       T["todomvc<br/>images + chart,<br/>links dockerhub"]
       D["dockerhub<br/>proxy, read-only"]
     end
@@ -36,9 +36,11 @@ flowchart LR
       F["Flux<br/>OCIRepository + HelmRelease"]
       KL["kubelet"]
     end
-    MP -- dependencies --> MVN
+    MH -. "dependencies via link" .-> MP
+    MH -- dependencies --> MVN
     MVN -- jar --> MH
-    NP -- dependencies --> NPM
+    NH -. "dependencies via link" .-> NP
+    NH -- dependencies --> NPM
     NPM -- "@todomvc/todo-ui" --> NH
     T -. "base images via link" .-> D
     T -- base images --> IMG
@@ -52,14 +54,14 @@ flowchart LR
 
 | Project | Kind | Clients use it for |
 |---|---|---|
-| `maven-central` | proxy cache of Maven Central, read-only, public | Maven mirror (`mirrorOf *,!8gcr-hosted`) |
-| `todomvc-maven` | hosted, public | Maven `distributionManagement` (id `8gcr-hosted`) |
-| `npmjs` | proxy cache of npmjs.org, read-only, public | `.npmrc` `registry=` |
-| `todomvc-npm` | hosted, public | `.npmrc` `@todomvc:registry=` |
+| `todomvc-maven` | hosted, public, links `maven-central` | Maven mirror (`mirrorOf *`) and `distributionManagement`, both id `8gcr-hosted` |
+| `maven-central` | proxy cache of Maven Central, read-only, public | only through the link from `todomvc-maven` |
+| `todomvc-npm` | hosted, public, links `npmjs` | `.npmrc` `registry=` |
+| `npmjs` | proxy cache of npmjs.org, read-only, public | only through the link from `todomvc-npm` |
 | `todomvc` | hosted, private, links `dockerhub` | push and pull of images and the Helm chart; base images through it |
 | `dockerhub` | proxy cache of Docker Hub, read-only, private | only through the link from `todomvc` |
 
-npm and Maven use a proxy and a hosted project each.
+Each format has one URL: a hosted project that links its proxy.
 [01: Concepts](docs/01-concepts.md#the-layout-and-why) has the reasons.
 
 ## Prerequisites
@@ -93,8 +95,8 @@ The sections follow the flow. Paths and headings are stable for linking.
 |---|---|
 | Concepts | [docs/01-concepts.md](docs/01-concepts.md): layout, linked projects, trust chain |
 | 1. Setup | [docs/02-setup.md](docs/02-setup.md): `setup.py`, the API calls behind it |
-| 2. Maven | [docs/03-maven.md](docs/03-maven.md): resolve through the proxy, deploy to hosted, resolve it back |
-| 3. npm | [docs/04-npm.md](docs/04-npm.md): the same for npm, with a scoped package |
+| 2. Maven | [docs/03-maven.md](docs/03-maven.md): resolve, deploy and resolve back through one linked project |
+| 3. npm | [docs/04-npm.md](docs/04-npm.md): the same for npm |
 | 4. Images | [docs/05-images.md](docs/05-images.md): base images through the linked proxy, push the app images |
 | 5. Helm chart | [docs/06-helm-chart.md](docs/06-helm-chart.md): package and push the chart as OCI |
 | 6. Pipeline | [docs/07-pipeline.md](docs/07-pipeline.md): the GitHub Actions workflows, tokens, robots, timings |
@@ -150,10 +152,10 @@ docs/            The walkthrough, 01 to 08
 To point this at your own instance, change `demo.container-registry.com` in
 `apps/todo-api/pom.xml`, `apps/todo-api/.mvn/settings.xml`, `apps/todo-ui/.npmrc`,
 `../../.github/workflows/_e2e-todomvc-pipeline.yml`, `chart/todomvc/values.yaml`,
-`deploy/flux/` and `deploy/kind/`. On 8gcr builds newer than v2.16.0 the package
-paths move from `/npm/` and `/maven/` to `/pkg/npm/` and `/pkg/maven/`; the same
-files carry them.
+`deploy/flux/` and `deploy/kind/`.
 
-Every command in the docs was run against the demo (v2.16.0) on 2026-11-20 and
-the output shown is what it printed, trimmed. The linked-project steps were run
-against a local 2.17 build on 2026-12-01, since the demo has no Linked Projects yet.
+The commands in the docs were run against the demo (v2.16.0) on 2026-11-20 and
+the output shown is what it printed, trimmed. The linked-project steps, including
+every npm and Maven step, were run against a local 2.17 build on 2026-12-01 and
+2026-12-02, since the demo has no Linked Projects yet; their output shows
+`localhost:8836`.

@@ -26,8 +26,8 @@ Bound at creation to a registry endpoint. A miss is fetched from upstream,
 streamed to the client and stored. The binding cannot be changed later.
 
 Keep proxy caches read-only. v2.16.0 still accepts
-`proxy_cache_allow_push: "true"` to publish into a proxy project, but 8gcr
-change #658 removes it in the next release. Publish to a hosted project and
+`proxy_cache_allow_push: "true"` to publish into a proxy project, but a
+change after v2.16.0 removes it. Publish to a hosted project and
 point clients at both:
 
 | Client | Resolve from the proxy | Publish to the hosted project |

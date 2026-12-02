@@ -5,8 +5,8 @@ Vue 3 TodoMVC frontend, adapted from the [official TodoMVC Vue example](https://
 plain `hashchange` listener.
 
 It exists as demo scaffolding for the Harbor multi-artifact examples: it consumes
-npm packages through a Harbor proxy-cache project and is itself published as an
-npm package to a Harbor hosted npm registry.
+npm packages through a Harbor project that links a proxy cache, and is itself
+published as an npm package to that project.
 
 ## API contract
 
@@ -34,8 +34,8 @@ npm run preview
 
 ## Registry
 
-The committed `.npmrc` resolves packages through the `npmjs` proxy project and
-the `@todomvc` scope through the hosted `todomvc-npm` project on the demo; see
+The committed `.npmrc` resolves every package through `todomvc-npm`, which
+holds the `@todomvc` scope and links the `npmjs` proxy; see
 [docs/04-npm.md](../../docs/04-npm.md). The
 lockfile's `resolved` URLs name `registry.npmjs.org`, and npm rewrites them to
 the configured registry.

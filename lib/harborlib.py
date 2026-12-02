@@ -111,7 +111,7 @@ def ensure_endpoint(h, name, typ, url):
 
 
 def ensure_proxy_project(h, name, endpoint_name, endpoint_id, public):
-    """A read-only proxy cache. Publishing into a proxy is going away (8gcr #658)."""
+    """A read-only proxy cache. Publishing into a proxy is going away after v2.16.0."""
     want = str(public).lower()
     p = h.project(name, {"registry_id": endpoint_id, "metadata": {"public": want}})
     got = p.get("metadata") or {}

@@ -36,9 +36,9 @@ sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
 ## Dependencies inside the build
 
 Inside `docker build` the apps resolve their dependencies with the committed
-`.mvn/settings.xml` and `.npmrc`, so through the `maven-central` and `npmjs`
-proxies. `docker build` gets no credential, which is why those projects are
-public.
+`.mvn/settings.xml` and `.npmrc`, so through `todomvc-maven` and `todomvc-npm`
+and their linked proxies. `docker build` gets no credential, which is why those
+projects are public.
 
 ## Build and push
 

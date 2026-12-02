@@ -26,10 +26,10 @@ content without any grant on the linked project.
 
 | Project | Kind | Holds |
 |---|---|---|
+| `todomvc-maven` | hosted, public, links `maven-central` | the `todo-api` jar; Maven Central through the link |
 | `maven-central` | proxy, read-only, public | Maven Central |
-| `todomvc-maven` | hosted, public | the `todo-api` jar |
+| `todomvc-npm` | hosted, public, links `npmjs` | the `@todomvc/todo-ui` package; npmjs.org through the link |
 | `npmjs` | proxy, read-only, public | npmjs.org |
-| `todomvc-npm` | hosted, public | the `@todomvc/todo-ui` package |
 | `todomvc` | hosted, private, links `dockerhub` | `todo-api` and `todo-ui` images, `charts/todomvc`; Docker Hub through the link |
 | `dockerhub` | proxy, read-only, private | Docker Hub |
 
@@ -58,7 +58,7 @@ for `todomvc`, right after `nginx:alpine` was pulled through it and before the
 `dockerhub` cache had stored it:
 
 ```console
-$ HOST=${HARBOR_URL#https://}
+$ HOST=${HARBOR_URL#*://}
 $ SA=$(kubectl -n todomvc create token todomvc --audience $HOST)      # see 7. Flux deploy
 $ tok() { curl -s -u "jwt:$SA" "$HARBOR_URL/service/token?service=harbor-registry&scope=repository:$1:pull" | jq -r .token; }
 $ curl -H "Authorization: Bearer $(tok todomvc/library/nginx)" $HARBOR_URL/v2/todomvc/library/nginx/tags/list
@@ -70,7 +70,11 @@ listing is missing. Flux's `semver` range on the chart works because the chart
 is `todomvc`'s own content. Never point a range at an artifact that only a
 linked proxy cache holds.
 
-### npm and Maven: a proxy and a hosted project per format
+### npm and Maven: a hosted project that links its proxy
+
+Each format gets the same shape as `todomvc`: a hosted project for what CI
+publishes, linking a read-only proxy for everything else. One URL per format
+then resolves, publishes and reads back.
 
 **Publishing into a proxy cache is being removed.** v2.16.0 still accepts
 `proxy_cache_allow_push=true` and lets you publish into a proxy project:
@@ -83,23 +87,17 @@ $ curl -s -u "admin:$PASS" -T hello-1.0.jar .../maven/todomvc-maven/com/probe/he
 201
 ```
 
-8gcr change #658, merged after the v2.16.0 release, makes proxy-cache projects
+An 8gcr change merged after the v2.16.0 release makes proxy-cache projects
 read-only and drops the flag. A layout that relies on it breaks on the next
 release, so this one does not use it.
 
-The result is two URLs per format, each with one job, and both client tools
-support exactly that split:
+| | Resolve, publish and read back |
+|---|---|
+| Maven | mirror `*` and `distributionManagement`, both id `8gcr-hosted` → `todomvc-maven` |
+| npm | `registry=` → `todomvc-npm` |
 
-| | Resolve from | Publish to |
-|---|---|---|
-| Maven | mirror `*,!8gcr-hosted` → `maven-central` | `distributionManagement` id `8gcr-hosted` → `todomvc-maven` |
-| npm | `registry=` → `npmjs` | `@todomvc:registry=` → `todomvc-npm` |
-
-Reading a published artifact back: npm routes the `@todomvc` scope to the
-hosted project, so the same `.npmrc` works for consumers. Maven names the
-hosted project explicitly where it is needed; the app's own build does not
-consume its jar, so it does not search there.
-[03](03-maven.md#resolve-it-back) and [04](04-npm.md#resolve-it-back) show both.
+[03](03-maven.md#resolve-it-back) and [04](04-npm.md#resolve-it-back) show the
+read-back.
 
 ### Public and private
 
@@ -127,7 +125,7 @@ A token that matches no robot is treated as anonymous.
 | Client | How the token is passed |
 |---|---|
 | Maven | `<server>` id `8gcr-hosted`, `${env.HARBOR_USERNAME}` / `${env.HARBOR_PASSWORD}` |
-| npm | `//host/npm/todomvc-npm/:_auth=<base64 of "jwt:<token>">`. `_authToken` (Bearer) is not accepted. |
+| npm | `//host/pkg/npm/todomvc-npm/:_auth=<base64 of "jwt:<token>">`. `_authToken` (Bearer) is not accepted. |
 | docker, helm | `login -u jwt --password-stdin` |
 | Flux source-controller | ServiceAccount annotations, `credential.auth.fluxcd.io/username: jwt` |
 | kubelet | KEP-4412 credential provider returning `jwt` and the pod's ServiceAccount token |
