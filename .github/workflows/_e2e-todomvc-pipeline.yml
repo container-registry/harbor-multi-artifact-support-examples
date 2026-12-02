@@ -18,11 +18,11 @@ on:
 
 env:
   REGISTRY: demo.container-registry.com
-  # Hosted projects that CI publishes into. Resolution goes through the read-only
-  # proxies named in the .npmrc and .mvn/settings.xml under end-to-end/todomvc-keyless-flux/apps.
-  # v2.16.0 serves /npm/ and /maven/; later builds move them to /pkg/npm/ and /pkg/maven/.
-  NPM_HOSTED: https://demo.container-registry.com/npm/todomvc-npm/
-  MAVEN_HOSTED: https://demo.container-registry.com/maven/todomvc-maven
+  # Hosted projects that CI publishes into and resolves from. Each links its read-only
+  # proxy (npmjs, maven-central), so everything else comes through the link; the
+  # .npmrc and .mvn/settings.xml under end-to-end/todomvc-keyless-flux/apps name them too.
+  NPM_HOSTED: https://demo.container-registry.com/pkg/npm/todomvc-npm/
+  MAVEN_HOSTED: https://demo.container-registry.com/pkg/maven/todomvc-maven
   # App images, the Helm chart, and Docker Hub through the linked dockerhub proxy.
   OCI_PROJECT: demo.container-registry.com/todomvc
 
@@ -48,7 +48,7 @@ jobs:
         uses: ./.github/actions/8gcr-token
         with:
           audience: ${{ env.REGISTRY }}
-      - name: Build through the maven-central proxy cache
+      - name: Build through todomvc-maven and its linked maven-central proxy
         env:
           HARBOR_USERNAME: ${{ steps.auth.outputs.username }}
           HARBOR_PASSWORD: ${{ steps.auth.outputs.password }}
@@ -86,8 +86,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      # Both projects in .npmrc are public, so installing needs no credential.
-      - name: Install through the npmjs proxy cache
+      # todomvc-npm and its linked npmjs proxy are public, so installing needs no credential.
+      - name: Install through todomvc-npm and its linked npmjs proxy
         run: npm ci
       - run: npm run build
       # Minted after the build: the token is valid for 5 minutes.
@@ -237,7 +237,7 @@ jobs:
           auth="$(printf 'jwt:%s' "$HARBOR_PASSWORD" | base64 | tr -d '\n')"
           echo "::add-mask::$auth"
           cd "$(mktemp -d)"
-          # The committed .npmrc plus the credential: the scope resolves from the hosted project.
+          # The committed .npmrc plus the credential.
           cp "$GITHUB_WORKSPACE/end-to-end/todomvc-keyless-flux/apps/todo-ui/.npmrc" .
           echo "//${NPM_HOSTED#https://}:_auth=$auth" >> .npmrc
           npm view "@todomvc/todo-ui@${{ needs.npm.outputs.version }}" name version dist.tarball
@@ -249,5 +249,4 @@ jobs:
           # A cold local repository, so a hit proves the jar came back over the network.
           mvn -B -s end-to-end/todomvc-keyless-flux/apps/todo-api/.mvn/settings.xml -Dmaven.repo.local="$(mktemp -d)" \
             dependency:get -Dtransitive=false \
-            -DremoteRepositories="8gcr-hosted::default::$MAVEN_HOSTED" \
             -Dartifact="com.containerregistry.todo:todo-api:${{ needs.maven.outputs.version }}"

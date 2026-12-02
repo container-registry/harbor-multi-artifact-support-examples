@@ -9,7 +9,8 @@ WORKDIR /app
 # Empty: the bundle calls /api on its own origin and nginx forwards it to the API.
 ARG VITE_API_BASE=
 ENV VITE_API_BASE=$VITE_API_BASE
-# .npmrc resolves every package through the todomvc-npm proxy cache, which is public.
+# .npmrc resolves every package through todomvc-npm and its linked npmjs proxy.
+# Both are public, so the install needs no credential.
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY index.html vite.config.js ./

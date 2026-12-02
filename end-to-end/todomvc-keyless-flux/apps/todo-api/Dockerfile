@@ -9,8 +9,8 @@ WORKDIR /build
 COPY pom.xml .
 COPY .mvn/ .mvn/
 COPY src/ src/
-# .mvn/settings.xml mirrors every dependency and plugin through the todomvc-maven
-# proxy cache. The project is public, so the build needs no credential.
+# .mvn/settings.xml mirrors every dependency and plugin through todomvc-maven and
+# its linked maven-central proxy. Both are public, so the build needs no credential.
 # The jar is renamed because CI sets the version per run before packaging.
 RUN mvn -s .mvn/settings.xml -B package -DskipTests \
  && mv target/todo-api-*.jar target/app.jar

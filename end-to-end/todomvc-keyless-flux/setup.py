@@ -7,7 +7,8 @@
 The default run creates, idempotently:
   1. proxy-cache endpoints for npmjs.org, Maven Central and Docker Hub
   2. read-only proxy-cache projects npmjs, maven-central and dockerhub
-  3. hosted projects todomvc-npm and todomvc-maven for what CI publishes
+  3. hosted projects todomvc-npm and todomvc-maven for what CI publishes,
+     linking npmjs and maven-central, so each format has one URL
   4. project todomvc: holds the app images and the Helm chart, and links
      dockerhub, so image pulls it cannot serve itself look there
   5. trusted issuer for GitHub Actions OIDC, audience = registry host
@@ -38,27 +39,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import harborlib as hl  # noqa: E402
 
 PROXIES = ["npmjs", "maven-central", "dockerhub"]  # from hl.SHARED_PROXIES
-# Public so `docker build`, which gets no credential, can resolve from them too.
-HOSTED_PROJECTS = ["todomvc-npm", "todomvc-maven"]
 APP_PROJECT = "todomvc"
-LINKS = ["dockerhub"]
+# Each project and the projects it links, in lookup order.
+LINKS = {"todomvc-npm": ["npmjs"], "todomvc-maven": ["maven-central"], APP_PROJECT: ["dockerhub"]}
+HOSTED_PROJECTS = ["todomvc-npm", "todomvc-maven"]
 CI_ISSUER = "github-actions"
 KIND_ISSUER = "kind-todomvc"
 K8S_SUBJECT = "system:serviceaccount:todomvc:todomvc"
 
 
 def setup_projects(h):
+    hl.require_linked_projects(h)
     hl.say("Registry endpoints (upstreams to cache from)")
     ids = {n: hl.ensure_endpoint(h, n, *hl.SHARED_PROXIES[n][:2]) for n in PROXIES}
     hl.say("Proxy-cache projects (read-only)")
     for n in PROXIES:
         hl.ensure_proxy_project(h, n, n, ids[n], hl.SHARED_PROXIES[n][2])
-    hl.say("Hosted projects")
+    hl.say("Hosted projects and their links")
     for name in HOSTED_PROJECTS:
-        hl.ensure_hosted_project(h, name)
-    hl.say("Linked projects")
+        # Public so `docker build`, which gets no credential, can resolve through them.
+        hl.ensure_linked_project(h, name, LINKS[name], public=True)
     # Private on purpose: the Kubernetes side has to prove it can authenticate.
-    hl.ensure_linked_project(h, APP_PROJECT, LINKS, public=False)
+    hl.ensure_linked_project(h, APP_PROJECT, LINKS[APP_PROJECT], public=False)
 
 
 def setup_ci(h, aud, repo):
@@ -79,12 +81,11 @@ def setup_ci(h, aud, repo):
     hl.ensure_claims(h, issuer_id, pr, {"repository": repo, "event_name": "pull_request"})
     hl.say("Done")
     host = urllib.parse.urlsplit(h.url).netloc
-    # v2.16.0 serves packages under /npm/ and /maven/; later builds move them to /pkg/<format>/.
-    pkg = h.url + os.environ.get("PKG_ROOT", "")
+    pkg = h.url + "/pkg"  # 2.17 serves packages under /pkg/<format>/
     print(f"    images, chart -> {host}/{APP_PROJECT}/{{todo-api,todo-ui,charts/todomvc}}\n"
           f"    base images   -> {host}/{APP_PROJECT}/library/<image> (linked dockerhub)\n"
-          f"    npm           -> resolve {pkg}/npm/npmjs/, publish @todomvc/* to {pkg}/npm/todomvc-npm/\n"
-          f"    Maven         -> mirror {pkg}/maven/maven-central, deploy to {pkg}/maven/todomvc-maven\n"
+          f"    npm           -> {pkg}/npm/todomvc-npm/ (linked npmjs)\n"
+          f"    Maven         -> {pkg}/maven/todomvc-maven (linked maven-central)\n"
           f"    CI auth       -> GitHub OIDC token, audience {aud}, repository {repo}")
 
 
