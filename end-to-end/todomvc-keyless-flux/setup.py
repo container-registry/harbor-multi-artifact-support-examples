@@ -49,6 +49,7 @@ K8S_SUBJECT = "system:serviceaccount:todomvc:todomvc"
 
 
 def setup_projects(h):
+    hl.require_linked_projects(h)
     hl.say("Registry endpoints (upstreams to cache from)")
     ids = {n: hl.ensure_endpoint(h, n, *hl.SHARED_PROXIES[n][:2]) for n in PROXIES}
     hl.say("Proxy-cache projects (read-only)")
