@@ -27,11 +27,11 @@ Run it against your own instance. On a shared one it would rewrite the claim
 rules of `todomvc-ci` and `todomvc-ci-pr` to your repository. The transcripts
 on these pages ran against a local 2.17 build (`localhost:8836`) unless they say
 they ran against the [shared demo](../../../docs/shared-demo.md); with your own
-instance the host in the output is yours. Commands use `HARBOR_URL` and `HOST=${HARBOR_URL#https://}`.
+instance the host in the output is yours. Commands use `HARBOR_URL` and `HOST=${HARBOR_URL#*://}`.
 
 ```console
 $ export HARBOR_URL=https://harbor.example.com HARBOR_PASS=...   # your instance
-$ HOST=${HARBOR_URL#https://}
+$ HOST=${HARBOR_URL#*://}
 $ export API=$HARBOR_URL/api/v2.0      # used by the curl examples below
 $ ./setup.py
 

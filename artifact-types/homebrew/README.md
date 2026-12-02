@@ -36,7 +36,7 @@ the output is yours. Every command takes the host from `HARBOR_URL`.
 
 ```console
 $ export HARBOR_URL=https://harbor.example.com HARBOR_PASS=...   # your instance
-$ HOST=${HARBOR_URL#https://}
+$ HOST=${HARBOR_URL#*://}
 $ ./setup.py
 ==> Target: https://demo.container-registry.com
   ok authenticated

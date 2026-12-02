@@ -49,7 +49,9 @@ and in [`pom.xml`](../apps/todo-api/pom.xml):
   none, resolves through the same file.
 
 A cold build with this configuration, the `RUN mvn ... package` step of the
-`todo-api` image build, with no credential (local 2.17 build):
+`todo-api` image build from `apps/todo-api`, with no Maven credential (local
+2.17 build). The base images come from the private `todomvc` project, so run
+`docker login $HOST` first, or drop `--build-arg` to use Docker Hub:
 
 ```console
 $ docker build --build-arg BASE_REGISTRY=$HOST/todomvc/library . | tee build.log

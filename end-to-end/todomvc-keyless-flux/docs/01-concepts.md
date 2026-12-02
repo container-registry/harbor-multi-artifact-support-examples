@@ -58,7 +58,7 @@ for `todomvc`, right after `nginx:alpine` was pulled through it and before the
 `dockerhub` cache had stored it:
 
 ```console
-$ HOST=${HARBOR_URL#https://}
+$ HOST=${HARBOR_URL#*://}
 $ SA=$(kubectl -n todomvc create token todomvc --audience $HOST)      # see 7. Flux deploy
 $ tok() { curl -s -u "jwt:$SA" "$HARBOR_URL/service/token?service=harbor-registry&scope=repository:$1:pull" | jq -r .token; }
 $ curl -H "Authorization: Bearer $(tok todomvc/library/nginx)" $HARBOR_URL/v2/todomvc/library/nginx/tags/list
