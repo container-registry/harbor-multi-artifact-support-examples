@@ -154,6 +154,12 @@ def has_linked_projects(h):
     return feature is not None
 
 
+def require_linked_projects(h):
+    """Stop before creating anything when the build has no Linked Projects."""
+    if not has_linked_projects(h):
+        die("this build has no Linked Projects; they need 8gcr 2.17.")
+
+
 def ensure_linked_project(h, name, links, public=False):
     """A hosted project that links others. links: project names in lookup order.
 
@@ -161,8 +167,7 @@ def ensure_linked_project(h, name, links, public=False):
     linked project by rank. Lookups follow links of linked projects too, within
     the lookup and depth limits under Administration -> Configuration -> System Settings.
     """
-    if not has_linked_projects(h):
-        die("this build has no Linked Projects; they need 8gcr 2.17.")
+    require_linked_projects(h)
     ensure_hosted_project(h, name, public)
     _, have = h.call("GET", f"/projects/{name}/linked-projects")
     have = {r["linked_project_name"]: r for r in have or []}
@@ -179,9 +184,9 @@ def ensure_linked_project(h, name, links, public=False):
         ok(f"{name} links {link} at rank {rank}")
     _, lookup = h.call("GET", f"/projects/{name}/linked-projects/lookup")
     order = [e["project_name"] for e in lookup or []]
-    # Links of linked projects may extend the order; the start must be ours.
-    if order[:len(links) + 1] != [name, *links]:
-        die(f"{name} lookup order is {order}, expected it to start with {[name, *links]}.")
+    # Links of linked projects appear after the project that links them; ours keep their order.
+    if [p for p in order if p in (name, *links)] != [name, *links]:
+        die(f"{name} lookup order is {order}, expected {[name, *links]} in that order.")
     ok(f"{name} lookup order: {' -> '.join(order)}")
 
 

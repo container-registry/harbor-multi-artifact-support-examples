@@ -90,8 +90,9 @@ A project that depends on your artifacts adds the hosted project as a
 
 With *Linked Projects* on, `setup.py` also makes `example-maven` link
 `maven-central`, and a read of `example-maven` falls through to the proxy for
-anything the project does not hold. One mirror then serves resolution,
-deployment and read-back:
+anything the project does not hold. One URL then serves resolution, deployment
+and read-back: the mirror reads from it, and `distributionManagement` in
+`pom.xml` deploys to it.
 
 ```console
 $ ./setup.py
@@ -104,7 +105,9 @@ $ ./setup.py
 ```
 
 In `.mvn/settings.xml`, give the mirror the id `example-hosted`, `mirrorOf`
-`*`, and the `example-maven` URL; the server entry then authenticates both.
+`*`, and the `example-maven` URL, and point `distributionManagement` at the
+same URL. Maven sends the server entry's credentials on reads only when
+challenged, so public reads stay anonymous.
 Measured on a local 2.17 build, with a cold local repository:
 
 ```console

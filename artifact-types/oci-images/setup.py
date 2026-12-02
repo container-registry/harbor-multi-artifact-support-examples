@@ -14,6 +14,7 @@ PROJECT = "example-images"
 
 
 def provision(h):
+    hl.require_linked_projects(h)
     hl.say("Docker Hub proxy and the project that links it")
     hl.ensure_shared_proxy(h, "dockerhub")
     hl.ensure_linked_project(h, PROJECT, ["dockerhub"], public=False)
