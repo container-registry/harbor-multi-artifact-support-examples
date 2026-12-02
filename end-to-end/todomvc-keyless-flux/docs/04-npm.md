@@ -27,7 +27,7 @@ to the configured registry. From a clean cache (local 2.17 build):
 
 ```console
 $ rm -rf node_modules && npm cache clean --force
-$ npm ci --loglevel http 2>&1 | grep -oE 'fetch GET [0-9]+ http://[^/]+/pkg/npm/[^/]+/' | sort | uniq -c
+$ npm ci --loglevel http 2>&1 | grep -oE 'fetch GET [0-9]+ https?://[^/]+/pkg/npm/[^/]+/' | sort | uniq -c
   38 fetch GET 200 http://localhost:8836/pkg/npm/todomvc-npm/
 ```
 
@@ -36,7 +36,7 @@ Every request went to `todomvc-npm`.
 ## Publish, keyless
 
 Harbor reads HTTP Basic from `_auth`; `_authToken` (Bearer) is not accepted.
-The credential belongs to the hosted project only, and in a user config, not in
+The credential goes in a user config, not in
 the tracked `.npmrc`. npm merges both:
 
 ```bash

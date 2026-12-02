@@ -5,8 +5,8 @@
 [← Example catalogue](../../README.md)
 
 The complete, runnable example of [8gears Container Registry (8gcr)](https://container-registry.com/8gcr)
-2.16 as the only artifact store of a project, run against
-`https://demo.container-registry.com`. A Java/Maven backend and
+2.17 as the only artifact store of a project, written for
+`https://demo.container-registry.com` once it runs 2.17. A Java/Maven backend and
 an npm frontend are built in GitHub Actions, packaged as container images and a
 Helm chart, and deployed by Flux to a Kubernetes cluster. Every dependency comes
 through Harbor, every artifact goes into Harbor, and no registry secret is
@@ -95,8 +95,8 @@ The sections follow the flow. Paths and headings are stable for linking.
 |---|---|
 | Concepts | [docs/01-concepts.md](docs/01-concepts.md): layout, linked projects, trust chain |
 | 1. Setup | [docs/02-setup.md](docs/02-setup.md): `setup.py`, the API calls behind it |
-| 2. Maven | [docs/03-maven.md](docs/03-maven.md): resolve through the proxy, deploy to hosted, resolve it back |
-| 3. npm | [docs/04-npm.md](docs/04-npm.md): the same for npm, with a scoped package |
+| 2. Maven | [docs/03-maven.md](docs/03-maven.md): resolve, deploy and resolve back through one linked project |
+| 3. npm | [docs/04-npm.md](docs/04-npm.md): the same for npm |
 | 4. Images | [docs/05-images.md](docs/05-images.md): base images through the linked proxy, push the app images |
 | 5. Helm chart | [docs/06-helm-chart.md](docs/06-helm-chart.md): package and push the chart as OCI |
 | 6. Pipeline | [docs/07-pipeline.md](docs/07-pipeline.md): the GitHub Actions workflows, tokens, robots, timings |

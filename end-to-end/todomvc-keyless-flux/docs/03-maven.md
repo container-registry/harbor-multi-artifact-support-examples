@@ -52,7 +52,7 @@ A cold build with this configuration, the `RUN mvn ... package` step of the
 `todo-api` image build, with no credential (local 2.17 build):
 
 ```console
-$ docker build --build-arg BASE_REGISTRY=$HOST/todomvc/library apps/todo-api | tee build.log
+$ docker build --build-arg BASE_REGISTRY=$HOST/todomvc/library . | tee build.log
 ...
 [INFO] BUILD SUCCESS
 [INFO] Total time:  01:22 min
@@ -113,28 +113,25 @@ Harbor generates `maven-metadata.xml` from what it holds and serves checksums
 it computes itself:
 
 ```console
-$ curl -s $HARBOR_URL/maven/todomvc-maven/com/containerregistry/todo/todo-api/maven-metadata.xml
+$ curl -s $HARBOR_URL/pkg/maven/todomvc-maven/com/containerregistry/todo/todo-api/maven-metadata.xml
 <?xml version="1.0" encoding="UTF-8"?>
 <metadata>
   <groupId>com.containerregistry.todo</groupId>
   <artifactId>todo-api</artifactId>
   <versioning>
-    <latest>0.1.13</latest>
-    <release>0.1.13</release>
+    <latest>0.1.143851</latest>
+    <release>0.1.143851</release>
     <versions>
-      <version>0.1.13</version>
+      <version>0.1.143851</version>
     </versions>
-    <lastUpdated>20261120003127</lastUpdated>
+    <lastUpdated>20261202090956</lastUpdated>
   </versioning>
 </metadata>
-$ U=$HARBOR_URL/maven/todomvc-maven/com/containerregistry/todo/todo-api/0.1.13/todo-api-0.1.13.pom
+$ U=$HARBOR_URL/pkg/maven/todomvc-maven/com/containerregistry/todo/todo-api/0.1.143851/todo-api-0.1.143851.pom
 $ curl -s $U.sha1; echo; curl -s $U | shasum -a 1
-97a15e43e50f56af712ddc3e9178fd30d7c32af8
-97a15e43e50f56af712ddc3e9178fd30d7c32af8  -
+40a814e64e49db55cb747ddc04c24a48e3db6a43
+40a814e64e49db55cb747ddc04c24a48e3db6a43  -
 ```
-
-(Captured on the demo from the CI-published 0.1.13, when the jar still went into
-the proxy project; on 2.17 the path is `/pkg/maven/todomvc-maven/...`.)
 
 ## Resolve it back
 
@@ -168,7 +165,8 @@ Both temporary robots (5 and 6) were deleted this way; afterwards
 
 Under load, Harbor 2.16.0 drops many proxy-cache writes. Fills run on a fixed
 pool of 4 workers with a queue of 16, and a full queue drops the fill with a
-warning. During one cold `npm ci` and one Maven build the core logged:
+warning. During one cold `npm ci` and one Maven build on the demo, when
+`todomvc-npm` was still a proxy project, the core logged:
 
 ```console
 $ kubectl -n <harbor> logs deploy/harbor-core --since=20m | grep -c 'queue is full'

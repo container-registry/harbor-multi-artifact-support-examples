@@ -25,9 +25,9 @@ enable_commercial_package_repositories
 
 Run it against your own instance. On a shared one it would rewrite the claim
 rules of `todomvc-ci` and `todomvc-ci-pr` to your repository. The transcripts
-on these pages ran against the [shared demo](../../../docs/shared-demo.md),
-`https://demo.container-registry.com`; with your own instance the host in the
-output is yours. Commands use `HARBOR_URL` and `HOST=${HARBOR_URL#https://}`.
+on these pages ran against a local 2.17 build (`localhost:8836`) unless they say
+they ran against the [shared demo](../../../docs/shared-demo.md); with your own
+instance the host in the output is yours. Commands use `HARBOR_URL` and `HOST=${HARBOR_URL#https://}`.
 
 ```console
 $ export HARBOR_URL=https://harbor.example.com HARBOR_PASS=...   # your instance
@@ -113,9 +113,9 @@ curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/
 ```
 
 `todomvc-maven` is the same with `maven-central`. The link is what lets one
-URL serve your own packages and the upstream's; the next section has the API.
+URL serve your own packages and the upstream's.
 
-### The linked project
+### The app project
 
 `todomvc` is a plain private project. Links are added by project name, with a
 rank; an omitted rank appends. Linking needs the linked-project permission on

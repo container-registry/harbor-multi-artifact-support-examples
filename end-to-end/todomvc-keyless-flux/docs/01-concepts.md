@@ -76,7 +76,6 @@ Each format gets the same shape as `todomvc`: a hosted project for what CI
 publishes, linking a read-only proxy for everything else. One URL per format
 then resolves, publishes and reads back.
 
-The obvious shortcut, one proxy project you also publish into, does not last.
 **Publishing into a proxy cache is being removed.** v2.16.0 still accepts
 `proxy_cache_allow_push=true` and lets you publish into a proxy project:
 
@@ -88,7 +87,7 @@ $ curl -s -u "admin:$PASS" -T hello-1.0.jar .../maven/todomvc-maven/com/probe/he
 201
 ```
 
-8gcr change #658, merged after the v2.16.0 release, makes proxy-cache projects
+An 8gcr change merged after the v2.16.0 release makes proxy-cache projects
 read-only and drops the flag. A layout that relies on it breaks on the next
 release, so this one does not use it.
 

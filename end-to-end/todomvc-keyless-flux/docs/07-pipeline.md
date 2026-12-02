@@ -95,7 +95,7 @@ version = '0.1.13'
 [INFO] BUILD SUCCESS
 ```
 
-That run predates the split into hosted and proxy projects and the package
+That run predates the current project layout and the package
 rename to `@todomvc/todo-ui`. The publish and read-back of the current layout
 are shown in [2. Maven](03-maven.md#resolve-it-back) and
 [3. npm](04-npm.md#resolve-it-back).
@@ -117,14 +117,6 @@ up demo:
 
 The Maven numbers are dominated by the proxy cache going upstream for files it
 dropped instead of storing ([2. Maven](03-maven.md#the-proxy-cache-fills-less-than-it-serves)).
-
-Maven job on pull requests, with and without the hosted project as a
-resolution source ([2. Maven](03-maven.md#the-client-configuration)):
-
-| Run | Hosted project in resolution | Lookups against `8gcr-hosted` | `versions:set` | `verify` | Maven job |
-|---|---|---|---|---|---|
-| 44653689841 | yes | 273 | 3:49 | 4:49 | 9 min 2 s |
-| 44691004859 | no | 0 | 2:24 | 3:07 | 5 min 42 s |
 
 ## Running it against your own fork
 
