@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Provision everything the TodoMVC example needs on an 8gcr 2.16 instance.
+"""Provision everything the TodoMVC example needs on an 8gcr 2.17 instance.
 
   setup.py        registry side and keyless CI (idempotent)
   setup.py kind   trust the current kind cluster (run after every `kind create cluster`)
@@ -8,8 +8,8 @@ The default run creates, idempotently:
   1. proxy-cache endpoints for npmjs.org, Maven Central and Docker Hub
   2. read-only proxy-cache projects npmjs, maven-central and dockerhub
   3. hosted projects todomvc-npm and todomvc-maven for what CI publishes
-  4. multi-project todomvc: holds the app images and the Helm chart, and resolves
-     anything it does not hold through its sub-project dockerhub (OCI only)
+  4. project todomvc: holds the app images and the Helm chart, and links
+     dockerhub, so image pulls it cannot serve itself look there
   5. trusted issuer for GitHub Actions OIDC, audience = registry host
   6. two secretless robots: todomvc-ci (push) for this repository's main branch,
      and todomvc-ci-pr (pull only) for its pull_request runs
@@ -21,8 +21,10 @@ Existing objects are checked against what this script would create; a mismatch
 stops with instructions instead of reporting success.
 
 Usage:
-  HARBOR_URL=https://demo.container-registry.com HARBOR_PASS=... ./setup.py
-  HARBOR_URL=https://demo.container-registry.com HARBOR_PASS=... ./setup.py kind
+  HARBOR_URL=https://harbor.example.com HARBOR_PASS=... ./setup.py
+  HARBOR_URL=https://harbor.example.com HARBOR_PASS=... ./setup.py kind
+Run it against your own 2.17 instance, not the shared demo: it rewrites claim
+rules, and the demo still runs 2.16 without Linked Projects.
 """
 import argparse
 import json
@@ -38,8 +40,8 @@ import harborlib as hl  # noqa: E402
 PROXIES = ["npmjs", "maven-central", "dockerhub"]  # from hl.SHARED_PROXIES
 # Public so `docker build`, which gets no credential, can resolve from them too.
 HOSTED_PROJECTS = ["todomvc-npm", "todomvc-maven"]
-MULTI_PROJECT = "todomvc"
-SUB_PROJECTS = [("dockerhub", 1)]
+APP_PROJECT = "todomvc"
+LINKS = ["dockerhub"]
 CI_ISSUER = "github-actions"
 KIND_ISSUER = "kind-todomvc"
 K8S_SUBJECT = "system:serviceaccount:todomvc:todomvc"
@@ -54,10 +56,9 @@ def setup_projects(h):
     hl.say("Hosted projects")
     for name in HOSTED_PROJECTS:
         hl.ensure_hosted_project(h, name)
-    hl.say("Multi-project")
+    hl.say("Linked projects")
     # Private on purpose: the Kubernetes side has to prove it can authenticate.
-    hl.ensure_multi_project(h, MULTI_PROJECT, SUB_PROJECTS, public=False)
-    hl.ok(f"multi-project {MULTI_PROJECT} (private; own pushes first, then sub-projects by rank)")
+    hl.ensure_linked_project(h, APP_PROJECT, LINKS, public=False)
 
 
 def setup_ci(h, aud, repo):
@@ -70,18 +71,18 @@ def setup_ci(h, aud, repo):
         "offline_validation": False}, aud)
     hl.say("Secretless robots for CI")
     push = hl.ensure_federated_robot(h, "todomvc-ci", "Keyless CI publishing (GitHub Actions)", issuer_id,
-                                     hl.grant(hl.PUSH, MULTI_PROJECT, *HOSTED_PROJECTS))
+                                     hl.grant(hl.PUSH, APP_PROJECT, *HOSTED_PROJECTS))
     # Only main may push. A pull_request token carries refs/pull/<n>/merge and never matches.
     hl.ensure_claims(h, issuer_id, push, {"repository": repo, "ref": "refs/heads/main"})
     pr = hl.ensure_federated_robot(h, "todomvc-ci-pr", "Keyless CI pull requests, read only (GitHub Actions)",
-                                   issuer_id, hl.grant(hl.PULL, MULTI_PROJECT, *HOSTED_PROJECTS))
+                                   issuer_id, hl.grant(hl.PULL, APP_PROJECT, *HOSTED_PROJECTS))
     hl.ensure_claims(h, issuer_id, pr, {"repository": repo, "event_name": "pull_request"})
     hl.say("Done")
     host = urllib.parse.urlsplit(h.url).netloc
     # v2.16.0 serves packages under /npm/ and /maven/; later builds move them to /pkg/<format>/.
     pkg = h.url + os.environ.get("PKG_ROOT", "")
-    print(f"    images, chart -> {host}/{MULTI_PROJECT}/{{todo-api,todo-ui,charts/todomvc}}\n"
-          f"    base images   -> {host}/{MULTI_PROJECT}/library/<image> (via dockerhub)\n"
+    print(f"    images, chart -> {host}/{APP_PROJECT}/{{todo-api,todo-ui,charts/todomvc}}\n"
+          f"    base images   -> {host}/{APP_PROJECT}/library/<image> (linked dockerhub)\n"
           f"    npm           -> resolve {pkg}/npm/npmjs/, publish @todomvc/* to {pkg}/npm/todomvc-npm/\n"
           f"    Maven         -> mirror {pkg}/maven/maven-central, deploy to {pkg}/maven/todomvc-maven\n"
           f"    CI auth       -> GitHub OIDC token, audience {aud}, repository {repo}")
@@ -106,7 +107,7 @@ def setup_kind(h, aud, context):
         "issuer": discovery["issuer"], "offline_validation": True, "jwks_keys": jwks}, aud)
     hl.say("Secretless robot for the cluster")
     robot = hl.ensure_federated_robot(h, "todomvc-k8s", "Keyless pulls from Kubernetes (Flux and kubelet)",
-                                      issuer_id, hl.grant(hl.PULL, MULTI_PROJECT))
+                                      issuer_id, hl.grant(hl.PULL, APP_PROJECT))
     hl.ensure_claims(h, issuer_id, robot, {"sub": K8S_SUBJECT})
     hl.say("Done")
     print(f"    kid(s) pinned: {', '.join(k['kid'] for k in jwks['keys'])}")

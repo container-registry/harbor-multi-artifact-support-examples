@@ -6,18 +6,19 @@ The ideas every example builds on. Measurements and the full reasoning for one
 concrete layout are in the end-to-end example's
 [concepts page](../end-to-end/todomvc-keyless-flux/docs/01-concepts.md).
 
-## Hosted, proxy cache, multi-project
+## Hosted, proxy cache, linked projects
 
 | Kind | Created with | Holds | Publishing |
 |---|---|---|---|
 | Hosted | a plain project | what you push | yes |
 | Proxy cache | `registry_id` of a registry endpoint (npmjs.org, Maven Central, Docker Hub, Homebrew, ...) | what clients pulled from upstream | no |
-| Multi-project | `metadata.multi_project: "true"` | what you push, plus ranked sub-projects for pulls | yes, into the multi-project itself |
+
+Any project can also link other projects; see [Linked projects](#linked-projects).
 
 ### Hosted
 
-A plain project. On 8gcr 2.16 the same project serves OCI images, Helm charts,
-npm and Maven; no package-type setting is needed.
+A plain project. With *Package Repositories* enabled the same project serves
+OCI images, Helm charts, npm and Maven; no package-type setting is needed.
 
 ### Proxy cache
 
@@ -34,27 +35,36 @@ point clients at both:
 | npm | `registry=` | a scope, `@scope:registry=` |
 | Maven | `<mirror>` with `mirrorOf *,!<hosted id>` | `distributionManagement` |
 
-### Multi-project
+### Linked projects
 
-New in 2.16, beta, part of *Multi-Format Artifacts*, an opt-in commercial feature of 8gcr. A pull
-resolves in this order:
+Beta, part of *Linked Projects*, an opt-in commercial feature of 8gcr 2.17. A
+project links other projects in rank order with
+`POST /api/v2.0/projects/<project>/linked-projects`
+(`{"linked_project_name": "dockerhub", "rank": 1}`). A pull resolves in this
+order, for OCI artifacts and for npm and Maven reads alike:
 
-1. the multi-project's own content,
-2. its sub-projects by rank, and for a proxy-cache sub-project also its upstream.
+1. the project's own content,
+2. its linked projects by rank, and for a linked proxy cache also its upstream.
 
-Pushes land in the multi-project itself. Authorization is checked against the
-multi-project only, so one pull grant covers all its sub-projects.
+Lookups also follow the links of linked projects. Two limits under
+*Administration -> Configuration -> System Settings* bound them: the lookup limit (projects one
+lookup may walk, default 25) and the depth limit (links one lookup may follow).
+`GET /api/v2.0/projects/<project>/linked-projects/lookup` shows the resulting
+order.
 
-Limits in 2.16.0:
+Pushes land in the project itself. Authorization is checked against the
+project named in the pull, so one pull grant covers everything it links.
+Creating a link needs the linked-project permission on both projects, so the
+linked project's admin agrees to every link.
 
-- **OCI only.** Resolution is wired into the `/v2/` manifest and blob routes.
-  npm and Maven requests to a multi-project do not consult sub-projects, even
-  though the API accepts a package proxy as a sub-project.
-- **`tags/list` is not aggregated.** It lists only the multi-project's own
-  tags, so a version range (Flux `semver`, `crane ls`) sees nothing that only a
-  sub-project holds. Pulling such content by tag still works.
-- **Misses go upstream.** A miss asks every proxy sub-project's upstream,
-  including the existence check `docker push` makes before uploading a new tag.
+Limits:
+
+- **OCI, npm and Maven only.** Homebrew reads ignore links: a project that
+  links `brew-proxy` answers 404 for formulae the proxy serves.
+- **`tags/list` shows stored tags only.** It includes tags held in linked
+  projects, but for a linked proxy cache only those already cached, so a
+  version range (Flux `semver`, `crane ls`) does not see upstream tags nobody
+  pulled yet. Pulling such content by tag still works.
 
 ## Keyless: trusted issuers and secretless robots
 

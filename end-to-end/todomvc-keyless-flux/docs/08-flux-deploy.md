@@ -3,7 +3,7 @@
 [← 6. Pipeline](07-pipeline.md) · [README](../README.md)
 
 The chart and images from [4](05-images.md) and [5](06-helm-chart.md) sit in the private `todomvc`
-multi-project. A kind cluster now deploys them with Flux, and nothing in the
+project. A kind cluster now deploys them with Flux, and nothing in the
 cluster holds a registry secret: Flux's source-controller and the kubelet both
 present a token of the ServiceAccount `todomvc/todomvc`, and Harbor maps that
 token to the pull-only robot `todomvc-k8s`.
@@ -117,7 +117,7 @@ $ crane digest $HOST/todomvc/library/nginx:alpine
 sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
 ```
 
-That pull went through the multi-project to its `dockerhub` sub-project, with a
+That pull went through `todomvc` and its link to the `dockerhub` proxy, with a
 robot that only has a grant on `todomvc`.
 
 ## Install Flux and the app
@@ -137,8 +137,8 @@ helmrelease.helm.toolkit.fluxcd.io/todomvc   True    Helm install succeeded for 
 The OCIRepository was ready 4 s after apply, the HelmRelease 26 s later.
 The manifests are in [`deploy/flux/`](../deploy/flux):
 [`todomvc.yaml`](../deploy/flux/todomvc.yaml) holds the OCIRepository
-(`semver: ">=0.1.0-0"`, which works because the chart is the multi-project's
-own content, see [Concepts](01-concepts.md#oci-one-multi-project)) and the
+(`semver: ">=0.1.0-0"`, which works because the chart is `todomvc`'s
+own content, see [Concepts](01-concepts.md#oci-one-project-with-a-link)) and the
 HelmRelease, and [`deploy/flux/namespace.yaml`](../deploy/flux/namespace.yaml) holds the
 annotated ServiceAccount and a Role that lets source-controller mint tokens for
 that one account. Flux 2.10 removed `serviceaccounts/token` from its default

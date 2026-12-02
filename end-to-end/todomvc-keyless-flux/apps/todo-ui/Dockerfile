@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# CI sets this to the todomvc multi-project, so base images come through Harbor's
+# CI sets this to the todomvc project, so base images come through its linked
 # Docker Hub proxy cache under the same URL as the app images.
 ARG BASE_REGISTRY=docker.io/library
 
