@@ -11,8 +11,8 @@ runs steps 2 to 5 from two entry points:
 | [`e2e-todomvc-publish.yml`](../../../.github/workflows/e2e-todomvc-publish.yml) | push to `main` that changes the example, `lib/` or `.github/`, and `workflow_dispatch` of `main` | true | `todomvc-ci`, push and pull |
 
 ```
-maven   resolve via maven-central, verify, deploy jar to todomvc-maven
-npm     resolve via npmjs, build, publish @todomvc/todo-ui to todomvc-npm
+maven   resolve via todomvc-maven (links maven-central), verify, deploy the jar there
+npm     resolve via todomvc-npm (links npmjs), build, publish @todomvc/todo-ui there
 images  (todo-api, todo-ui) base images via todomvc, build, push to todomvc
   └─ chart   helm package, push to todomvc/charts
 verify  after all four: pull images and chart, npm view, mvn dependency:get (publish only)
@@ -54,7 +54,7 @@ takes the token:
 printf '%s' "$TOKEN" | docker login $HOST -u jwt --password-stdin
 printf '%s' "$TOKEN" | helm registry login $HOST -u jwt --password-stdin
 export NPM_CONFIG_USERCONFIG="$(mktemp)"
-echo "//$HOST/npm/todomvc-npm/:_auth=$(printf 'jwt:%s' "$TOKEN" | base64 | tr -d '\n')" > "$NPM_CONFIG_USERCONFIG"
+echo "//$HOST/pkg/npm/todomvc-npm/:_auth=$(printf 'jwt:%s' "$TOKEN" | base64 | tr -d '\n')" > "$NPM_CONFIG_USERCONFIG"
 HARBOR_USERNAME=jwt HARBOR_PASSWORD="$TOKEN" mvn -s .mvn/settings.xml deploy
 ```
 

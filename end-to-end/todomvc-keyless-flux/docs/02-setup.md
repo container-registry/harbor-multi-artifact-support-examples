@@ -35,47 +35,48 @@ $ HOST=${HARBOR_URL#https://}
 $ export API=$HARBOR_URL/api/v2.0      # used by the curl examples below
 $ ./setup.py
 
-==> Target: https://demo.container-registry.com (audience: demo.container-registry.com)
+==> Target: http://localhost:8836 (audience: localhost:8836)
   ok authenticated
 
 ==> Registry endpoints (upstreams to cache from)
-  ok endpoint npmjs id=1 npm -> https://registry.npmjs.org
-  ok endpoint maven-central id=2 maven -> https://repo1.maven.org/maven2
-  ok endpoint dockerhub id=3 docker-hub -> https://hub.docker.com
+  ok endpoint npmjs id=91 npm -> https://registry.npmjs.org
+  ok endpoint maven-central id=92 maven -> https://repo1.maven.org/maven2
+  ok endpoint dockerhub id=94 docker-hub -> https://hub.docker.com
 
 ==> Proxy-cache projects (read-only)
   ok project npmjs (proxy cache of npmjs, public=true)
   ok project maven-central (proxy cache of maven-central, public=true)
   ok project dockerhub (proxy cache of dockerhub, public=false)
 
-==> Hosted projects
+==> Hosted projects and their links
   ok project todomvc-npm (hosted, public)
+  ok todomvc-npm links npmjs at rank 1
+  ok todomvc-npm lookup order: todomvc-npm -> npmjs
   ok project todomvc-maven (hosted, public)
-
-==> Linked projects
+  ok todomvc-maven links maven-central at rank 1
+  ok todomvc-maven lookup order: todomvc-maven -> maven-central
   ok project todomvc (hosted, private)
   ok todomvc links dockerhub at rank 1
   ok todomvc lookup order: todomvc -> dockerhub
 
 ==> Trusted issuer: GitHub Actions OIDC
-  ok trusted issuer github-actions id=1 https://token.actions.githubusercontent.com, audience demo.container-registry.com, online (follows key rotation)
+  ok trusted issuer github-actions id=1 https://token.actions.githubusercontent.com, audience localhost:8836, online (follows key rotation)
 
 ==> Secretless robots for CI
-  ok robot robot$todomvc-ci id=1 <- repository = container-registry/harbor-multi-artifact-support-examples, ref = refs/heads/main
-  ok robot robot$todomvc-ci-pr id=2 <- repository = container-registry/harbor-multi-artifact-support-examples, event_name = pull_request
+  ok robot robot$todomvc-ci id=244 <- repository = container-registry/harbor-multi-artifact-support-examples, ref = refs/heads/main
+  ok robot robot$todomvc-ci-pr id=245 <- repository = container-registry/harbor-multi-artifact-support-examples, event_name = pull_request
 
 ==> Done
-    images, chart -> demo.container-registry.com/todomvc/{todo-api,todo-ui,charts/todomvc}
-    base images   -> demo.container-registry.com/todomvc/library/<image> (linked dockerhub)
-    npm           -> resolve https://demo.container-registry.com/npm/npmjs/, publish @todomvc/* to https://demo.container-registry.com/npm/todomvc-npm/
-    Maven         -> mirror https://demo.container-registry.com/maven/maven-central, deploy to https://demo.container-registry.com/maven/todomvc-maven
-    CI auth       -> GitHub OIDC token, audience demo.container-registry.com, repository container-registry/harbor-multi-artifact-support-examples
+    images, chart -> localhost:8836/todomvc/{todo-api,todo-ui,charts/todomvc}
+    base images   -> localhost:8836/todomvc/library/<image> (linked dockerhub)
+    npm           -> http://localhost:8836/pkg/npm/todomvc-npm/ (linked npmjs)
+    Maven         -> http://localhost:8836/pkg/maven/todomvc-maven (linked maven-central)
+    CI auth       -> GitHub OIDC token, audience localhost:8836, repository container-registry/harbor-multi-artifact-support-examples
 ```
 
-The *Linked projects* lines come from a 2.17 build; the demo still runs 2.16.
-This run took 13 s. For your own fork, set `GITHUB_REPO=<owner>/<repo>` first.
-A rerun reconciles robot permissions and claim rules. On builds newer than
-v2.16.0, set `PKG_ROOT=/pkg` so the printed package URLs match.
+This ran against a local 2.17 build; the demo still runs 2.16. For your own
+fork, set `GITHUB_REPO=<owner>/<repo>` first. A rerun reconciles links, robot
+permissions and claim rules.
 
 ![Projects](images/portal-projects.png)
 
@@ -107,7 +108,12 @@ package-type setting.
 ```bash
 curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects" \
   -d '{"project_name":"todomvc-npm","metadata":{"public":"true"}}'
+curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/projects/todomvc-npm/linked-projects" \
+  -d '{"linked_project_name":"npmjs","rank":1}'
 ```
+
+`todomvc-maven` is the same with `maven-central`. The link is what lets one
+URL serve your own packages and the upstream's; the next section has the API.
 
 ### The linked project
 
@@ -171,10 +177,10 @@ and `iss` are rejected as claim rules because they belong to the issuer.
 ## Check it
 
 ```console
-$ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' $HARBOR_URL/npm/npmjs/vue
+$ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' $HARBOR_URL/pkg/npm/todomvc-npm/vue
 200 application/json
 $ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
-    $HARBOR_URL/maven/maven-central/junit/junit/4.13.2/junit-4.13.2.pom
+    $HARBOR_URL/pkg/maven/todomvc-maven/junit/junit/4.13.2/junit-4.13.2.pom
 200 text/xml
 $ crane manifest $HOST/todomvc/library/nginx:alpine
 Error: fetching manifest ...: UNAUTHORIZED: unauthorized to access repository: todomvc/library/nginx, action: pull

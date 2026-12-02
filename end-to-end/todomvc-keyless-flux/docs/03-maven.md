@@ -2,8 +2,9 @@
 
 [← 1. Setup](02-setup.md) · [3. npm →](04-npm.md)
 
-`apps/todo-api` resolves every dependency and plugin through the read-only
-`maven-central` proxy and deploys its jar to the hosted `todomvc-maven` project.
+`apps/todo-api` resolves every dependency and plugin through the hosted
+`todomvc-maven` project, which links the read-only `maven-central` proxy, and
+deploys its jar to the same project.
 
 ## The client configuration
 
@@ -11,9 +12,9 @@
 
 ```xml
 <mirror>
-  <id>8gcr-proxy</id>
-  <mirrorOf>*,!8gcr-hosted</mirrorOf>
-  <url>https://demo.container-registry.com/maven/maven-central</url>
+  <id>8gcr-hosted</id>
+  <mirrorOf>*</mirrorOf>
+  <url>https://demo.container-registry.com/pkg/maven/todomvc-maven</url>
 </mirror>
 ...
 <server>
@@ -29,41 +30,39 @@ and in [`pom.xml`](../apps/todo-api/pom.xml):
 <distributionManagement>
   <repository>
     <id>8gcr-hosted</id>
-    <url>${harbor.url}/maven/${harbor.maven.project}</url>
+    <url>${harbor.url}/pkg/maven/${harbor.maven.project}</url>
   </repository>
 </distributionManagement>
 ```
 
 - `mirrorOf *` rather than `central`: `central` covers the built-in
   repository for dependencies and plugins, but not repositories that
-  third-party POMs declare themselves. The wildcard sends those through the
-  proxy too.
-- The hosted project is not a resolution source. No build in this flow
-  consumes the published jar (the image builds from source), and listing it as
-  a repository made Maven ask it first for every dependency: 218 extra 404
-  lookups locally, 273 in CI, and a Maven job of 9:02 instead of 5:56.
-  `!8gcr-hosted` only keeps an explicit `-DremoteRepositories=8gcr-hosted::...`
-  from being sent to the proxy, which the read-back below relies on.
-- One id, `8gcr-hosted`, ties `distributionManagement` to the `<server>`
-  credentials.
-- Neither project needs a credential to read: both are public, and Maven only
-  sends `<server>` credentials when challenged.
+  third-party POMs declare themselves. The wildcard sends those through
+  `todomvc-maven` too.
+- `todomvc-maven` answers from what it holds and passes everything else to
+  `maven-central` through the link, in one request. Your own artifacts and
+  Central's come from the same URL, and your own win if both have a version.
+- One id, `8gcr-hosted`, ties the mirror and `distributionManagement` to the
+  `<server>` credentials.
+- Reading needs no credential: both projects are public, and Maven only sends
+  `<server>` credentials when challenged. That is why `docker build`, which has
+  none, resolves through the same file.
 
-A cold build with this configuration, inside `maven:3.9-eclipse-temurin-21`:
+A cold build with this configuration, the `RUN mvn ... package` step of the
+`todo-api` image build, with no credential (local 2.17 build):
 
 ```console
-$ mvn -B -s .mvn/settings.xml verify -DskipTests | tee build.log
+$ docker build --build-arg BASE_REGISTRY=$HOST/todomvc/library apps/todo-api | tee build.log
 ...
 [INFO] BUILD SUCCESS
-[INFO] Total time:  03:30 min
-$ grep -c 'from 8gcr-hosted' build.log
-0
-$ grep -rhoE '>[a-z0-9-]+=' ~/.m2/repository --include=_remote.repositories | sort | uniq -c
- 473 >8gcr-proxy=
+[INFO] Total time:  01:22 min
+$ grep -c 'Downloaded from 8gcr-hosted' build.log
+473
+$ grep -c 'Downloaded from' build.log
+473
 ```
 
-Every resolved file came through the `maven-central` proxy, none from Central
-directly and none from the hosted project.
+Every resolved file came through `todomvc-maven`, none from Central directly.
 
 ## Build and deploy, keyless
 
@@ -91,8 +90,8 @@ The robot create response carries no secret:
 as written afterwards and created the same claim for robot 6. It is removed again after the read-back, see
 [Remove the temporary identity](#remove-the-temporary-identity).
 
-The deploy (run while the hosted project was still configured as a
-repository, which only affects resolution):
+The deploy, run against the demo (2.16, `/maven/` paths) before the move to
+linked projects; the mechanism is the same on 2.17:
 
 ```console
 $ export HARBOR_USERNAME=jwt HARBOR_PASSWORD="$(kubectl -n todomvc create token publisher --audience $HOST --duration 1h)"
@@ -134,27 +133,23 @@ $ curl -s $U.sha1; echo; curl -s $U | shasum -a 1
 97a15e43e50f56af712ddc3e9178fd30d7c32af8  -
 ```
 
-(Captured from the CI-published 0.1.13 before the layout split, when the jar
-still went into the proxy project; the hosted project behaves the same.)
+(Captured on the demo from the CI-published 0.1.13, when the jar still went into
+the proxy project; on 2.17 the path is `/pkg/maven/todomvc-maven/...`.)
 
 ## Resolve it back
 
-A separate read-back names the hosted project explicitly, with an empty local
-repository:
+The mirror already points at `todomvc-maven`, so a read-back needs no extra
+repository. With an empty local repository (local 2.17 build):
 
 ```console
 $ mvn -B -s .mvn/settings.xml dependency:get -Dtransitive=false \
-    -DremoteRepositories=8gcr-hosted::default::$HARBOR_URL/maven/todomvc-maven \
-    -Dartifact=com.containerregistry.todo:todo-api:0.0.1-local
-[INFO] Downloaded from 8gcr-hosted: https://demo.container-registry.com/maven/todomvc-maven/com/containerregistry/todo/todo-api/0.0.1-local/todo-api-0.0.1-local.pom (2.0 kB at 2.2 kB/s)
-[INFO] Downloaded from 8gcr-hosted: https://demo.container-registry.com/maven/todomvc-maven/com/containerregistry/todo/todo-api/0.0.1-local/todo-api-0.0.1-local.jar (54 MB at 13 MB/s)
+    -Dartifact=com.containerregistry.todo:todo-api:0.1.143851
+[INFO] Downloaded from 8gcr-hosted: http://localhost:8836/pkg/maven/todomvc-maven/com/containerregistry/todo/todo-api/0.1.143851/todo-api-0.1.143851.jar (54 MB at 210 MB/s)
 [INFO] BUILD SUCCESS
-[INFO] Total time:  02:41 min
 ```
 
 The pipeline's `verify` job runs the same command after every publish. A
-project that does consume the jar adds `todomvc-maven` as a `<repository>`
-with id `8gcr-hosted`.
+project that consumes the jar uses the same mirror.
 
 ### Remove the temporary identity
 
