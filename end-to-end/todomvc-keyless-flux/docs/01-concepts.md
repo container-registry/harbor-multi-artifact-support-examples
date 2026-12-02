@@ -72,26 +72,6 @@ linked proxy cache holds.
 
 ### npm and Maven: a proxy and a hosted project per format
 
-Two facts decide this.
-
-**Linked project lookup is OCI only.** It is wired into the `/v2/` routes.
-The npm and Maven handlers resolve exactly one project and never consult
-linked projects. The API still accepts a package proxy as a link, so this is
-easy to get wrong (measured on a 2.17 build, where packages live under `/pkg/`):
-
-```console
-$ curl -s -u "admin:$PASS" -X POST "$API/projects" -H 'Content-Type: application/json' \
-    -d '{"project_name":"probe-linked-npm","metadata":{"public":"true"}}' -w '%{http_code}\n'
-201
-$ curl -s -u "admin:$PASS" -X POST "$API/projects/probe-linked-npm/linked-projects" -H 'Content-Type: application/json' \
-    -d '{"linked_project_name":"npmjs","rank":1}' -w '%{http_code}\n'
-201
-$ curl -s -w ' %{http_code}\n' $HARBOR_URL/pkg/npm/probe-linked-npm/vue
-{"error":"package not found"} 404
-$ curl -s -o /dev/null -w '%{http_code}\n' $HARBOR_URL/pkg/npm/npmjs/vue
-200
-```
-
 **Publishing into a proxy cache is being removed.** v2.16.0 still accepts
 `proxy_cache_allow_push=true` and lets you publish into a proxy project:
 

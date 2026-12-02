@@ -41,7 +41,7 @@ Beta, part of *Linked Projects*, an opt-in commercial feature of 8gcr 2.17. A
 project links other projects in rank order with
 `POST /api/v2.0/projects/<project>/linked-projects`
 (`{"linked_project_name": "dockerhub", "rank": 1}`). A pull resolves in this
-order:
+order, for OCI artifacts and for npm and Maven reads alike:
 
 1. the project's own content,
 2. its linked projects by rank, and for a linked proxy cache also its upstream.
@@ -59,9 +59,8 @@ linked project's admin agrees to every link.
 
 Limits:
 
-- **OCI only.** Lookup is wired into the `/v2/` manifest, blob and tag routes.
-  npm and Maven requests do not consult linked projects, even though the API
-  accepts a package proxy as a link.
+- **OCI, npm and Maven only.** Homebrew reads ignore links: a project that
+  links `brew-proxy` answers 404 for formulae the proxy serves.
 - **`tags/list` shows stored tags only.** It includes tags held in linked
   projects, but for a linked proxy cache only those already cached, so a
   version range (Flux `semver`, `crane ls`) does not see upstream tags nobody

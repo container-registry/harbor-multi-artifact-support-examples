@@ -59,9 +59,8 @@ flowchart LR
 | `todomvc` | hosted, private, links `dockerhub` | push and pull of images and the Helm chart; base images through it |
 | `dockerhub` | proxy cache of Docker Hub, read-only, private | only through the link from `todomvc` |
 
-Linked project lookup works for OCI artifacts only, so npm and Maven
-use a proxy and a hosted project each. [01: Concepts](docs/01-concepts.md#the-layout-and-why)
-has the reasons and the evidence.
+npm and Maven use a proxy and a hosted project each.
+[01: Concepts](docs/01-concepts.md#the-layout-and-why) has the reasons.
 
 ## Prerequisites
 
