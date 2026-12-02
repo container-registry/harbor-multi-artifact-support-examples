@@ -141,6 +141,16 @@ def ensure_hosted_project(h, name, public=True):
     ok(f"project {name} (hosted, {'public' if public else 'private'})")
 
 
+def has_linked_projects(h):
+    """True when Linked Projects is on. False on builds without it (before 8gcr 2.17)."""
+    code, body = h.call("GET", "/features", expect=(200, 404))
+    feature = next((f for f in (body or {}).get("features", []) if code == 200
+                    and f["key"] == "enable_commercial_linked_projects"), None)
+    if feature and not feature["enabled"]:
+        die("Linked Projects is off: turn it on under Administration -> Features, then rerun.")
+    return feature is not None
+
+
 def ensure_linked_project(h, name, links, public=False):
     """A hosted project that links others. links: project names in lookup order.
 

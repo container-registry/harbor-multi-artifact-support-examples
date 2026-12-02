@@ -88,6 +88,38 @@ Republishing an existing version with different content is refused:
 npm error 409 Conflict - PUT https://demo.container-registry.com/npm/example-npm/@example%2fhello - immutable: version 0.1.20261120152522 already exists with different payload
 ```
 
+## One URL through a linked project (8gcr 2.17)
+
+With *Linked Projects* on, `setup.py` also makes `example-npm` link `npmjs`,
+and a read of `example-npm` falls through to the proxy for anything the
+project does not hold. One registry then serves both jobs, and the robot's
+grant on `example-npm` covers the reads:
+
+```console
+$ ./setup.py
+...
+  ok project example-npm (hosted, public)
+  ok example-npm links npmjs at rank 1
+  ok example-npm lookup order: example-npm -> npmjs
+...
+    resolve and publish -> https://harbor.example.com/pkg/npm/example-npm/
+```
+
+Point `registry=` at that URL instead of the two lines above (and the `_auth`
+line at its path). Measured on a local 2.17 build:
+
+```console
+$ npm publish --registry "$HARBOR_URL/pkg/npm/example-npm/" --loglevel http
+npm http fetch PUT 201 http://localhost:8836/pkg/npm/example-npm/@example%2fhello 555ms
++ @example/hello@0.1.20261202143443
+$ npm install @example/hello@0.1.20261202143443 left-pad --loglevel http   # registry=.../pkg/npm/example-npm/
+npm http fetch GET 200 http://localhost:8836/pkg/npm/example-npm/@example%2fhello 14ms (cache miss)
+npm http fetch GET 200 http://localhost:8836/pkg/npm/example-npm/left-pad 165ms (cache miss)
+added 2 packages in 498ms
+```
+
+`left-pad` is not in `example-npm`; it came from `npmjs` through the link.
+
 ## Cleanup
 
 Delete the project `example-npm` and the robot `example-npm` in the portal, and
