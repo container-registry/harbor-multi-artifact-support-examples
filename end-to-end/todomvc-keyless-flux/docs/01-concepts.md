@@ -11,8 +11,9 @@ upstream, storing it for the next request. Here every proxy cache is read-only.
 **Hosted.** A plain project. It holds what you push. The same project serves
 npm, Maven, OCI images and Helm charts; no package-type setting is needed.
 
-**Linked projects** (an opt-in commercial feature of 8gcr). Any project can
-link other projects in a *lookup order*. A pull from it resolves in this order:
+**Linked projects** (an opt-in commercial feature of 8gcr). A hosted project
+can link other projects, hosted or proxy cache, in a *lookup order*. A proxy
+cache cannot link anything itself. A pull from it resolves in this order:
 
 1. the project's own content,
 2. each linked project in lookup order, and for a proxy cache also its upstream.

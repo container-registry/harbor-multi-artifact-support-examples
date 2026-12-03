@@ -135,7 +135,9 @@ def ensure_hosted_project(h, name, public=True):
     want = str(public).lower()
     p = h.project(name, {"metadata": {"public": want}})
     meta = p.get("metadata") or {}
-    if p.get("registry_id") or meta.get("public") != want:
+    # Multi-projects (later renamed project groups) are create-only; the old layout's cannot be reused.
+    legacy = meta.get("multi_project") == "true" or meta.get("is_project_group") == "true"
+    if p.get("registry_id") or legacy or meta.get("public") != want:
         die(f"project {name} must be a plain project with public={want}. Delete or fix it and re-run.")
     ok(f"project {name} (hosted, {'public' if public else 'private'})")
 
@@ -155,6 +157,11 @@ def ensure_linked_projects(h, name, links):
         elif have[link]["rank"] != rank:
             h.call("PUT", f"/projects/{name}/linked-projects/{have[link]['linked_project_id']}",
                    {"rank": rank})
+        else:
+            continue
+        # Every insert or move shifts the ranks of the other links.
+        _, now = h.call("GET", f"/projects/{name}/linked-projects")
+        have = {link["linked_project_name"]: link for link in now or []}
     extra = sorted(set(have) - set(links))
     if extra:
         die(f"{name} also links {extra}; unlink them so the lookup order stays predictable.")

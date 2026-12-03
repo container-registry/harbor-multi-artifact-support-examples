@@ -25,6 +25,10 @@ sequenceDiagram
 
 Versions used: kind v0.33.0, Kubernetes v1.37.0, Flux v2.10.0, Docker Desktop on
 arm64 macOS. The transcripts show the registry host as `harbor.example.com`.
+The committed manifests in `deploy/` name `demo.container-registry.com`;
+replace it with your registry host as listed in the
+[README](../README.md#repository-layout), so the audiences and URLs match the
+trusted issuer that `setup.py kind` creates.
 
 ## Which mechanism, and why
 

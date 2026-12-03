@@ -75,10 +75,10 @@ version you cannot reuse. Published versions are immutable.
 The committed `.npmrc` and a pull token:
 
 ```console
-$ npm view @todomvc/todo-ui@0.0.1-local name version dist.tarball
+$ npm view @todomvc/todo-ui@0.0.2-local name version dist.tarball
 name = '@todomvc/todo-ui'
-version = '0.0.1-local'
-dist.tarball = 'https://harbor.example.com/pkg/npm/todomvc/@todomvc%2ftodo-ui/-/todo-ui-0.0.1-local.tgz'
+version = '0.0.2-local'
+dist.tarball = 'https://harbor.example.com/pkg/npm/todomvc/@todomvc%2ftodo-ui/-/todo-ui-0.0.2-local.tgz'
 ```
 
 The pipeline's `verify` job runs the same command after every publish. In a
