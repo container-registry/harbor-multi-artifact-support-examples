@@ -75,12 +75,14 @@ upstream for a tag list. CI pushes the images and the chart into `todomvc`
 itself, so their tags are always listed, and Flux's `semver` range on the
 chart works. Do not point a range at an image that exists only upstream.
 
-With a pull token for `todomvc`:
+With a pull token for `todomvc`, here the cluster's ServiceAccount token from
+[7. Flux deploy](08-flux-deploy.md):
 
 ```console
-$ curl -s -u "jwt:$SA" https://harbor.example.com/v2/todomvc/charts/todomvc/tags/list
+$ SA=$(kubectl -n todomvc create token todomvc --audience $HOST)
+$ curl -s -u "jwt:$SA" $HARBOR_URL/v2/todomvc/charts/todomvc/tags/list
 {"name":"todomvc/charts/todomvc","tags":["0.1.1","0.1.2","0.1.3"]}
-$ curl -s -u "jwt:$SA" https://harbor.example.com/v2/todomvc/library/nginx/tags/list
+$ curl -s -u "jwt:$SA" $HARBOR_URL/v2/todomvc/library/nginx/tags/list
 {"name":"todomvc/library/nginx","tags":["alpine"]}
 ```
 
