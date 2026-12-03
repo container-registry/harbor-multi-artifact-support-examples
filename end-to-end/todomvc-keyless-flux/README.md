@@ -103,8 +103,12 @@ The sections follow the flow. Paths and headings are stable for linking.
 
 From this directory:
 
+`setup.py` rewrites the trusted issuers and the robots' claim rules on the
+instance it targets. Without `HARBOR_URL` it targets the shared demo, so set it
+first.
+
 ```bash
-export HARBOR_URL=https://harbor.example.com HARBOR_PASS=...   # your own instance
+export HARBOR_URL=https://harbor.example.com HARBOR_PASS=...   # your own instance, always set
 export GITHUB_REPO=<owner>/<repo>  # your fork; the CI robots trust only this repository
 ./setup.py                         # projects, links, trusted issuer, robots
 # push a change under this directory to main, or: gh workflow run e2e-todomvc-publish.yml --ref main

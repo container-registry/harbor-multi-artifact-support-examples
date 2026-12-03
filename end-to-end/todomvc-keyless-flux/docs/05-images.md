@@ -102,7 +102,8 @@ before the build because the build pulls base images from the private
     docker push --all-tags "$IMAGE"
 ```
 
-The same build from a workstation, after `mvn package` and `npm run build`,
+The same build from a workstation, after `mvn clean package` (the `COPY`
+glob expects one jar in `target/`) and `npm run build`,
 with `docker login` done for a user that may push to `todomvc`:
 
 ```console

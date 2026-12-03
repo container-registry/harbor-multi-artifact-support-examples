@@ -90,7 +90,9 @@ error from registry: unauthorized to access repository: todomvc/todo-api, action
 ## Read back
 
 After a publish, `verify` reads everything back on a clean runner, with the
-committed client configuration and a pull of each artifact from `todomvc`:
+committed client configuration and a pull of each artifact from `todomvc`.
+It first logs in as shown under [The token](#the-token): `docker login`,
+`helm registry login` and the `HARBOR_AUTH` export.
 
 ```bash
 docker pull "$OCI_PROJECT/todo-api:$GITHUB_SHA"      # and todo-ui

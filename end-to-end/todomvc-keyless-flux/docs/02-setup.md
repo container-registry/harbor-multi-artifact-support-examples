@@ -182,8 +182,9 @@ Error: fetching manifest ...: UNAUTHORIZED: unauthorized to access repository: t
 
 With `-u "admin:$HARBOR_PASS"` the first two answer `200 application/json`
 and `200 text/xml`, served from the linked `npmjs` and `maven-central`
-proxies. A JSON or XML answer is the success signal for the package URLs; an
-HTML answer means the path did not reach the package handler.
+proxies. Success is a 200 with a JSON or XML body; a 401 means the credential
+is missing, and an HTML answer means the path did not reach the package
+handler.
 
 ## Next
 

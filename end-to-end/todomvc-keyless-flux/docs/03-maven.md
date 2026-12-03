@@ -97,21 +97,23 @@ $ curl -s -u "admin:$HARBOR_PASS" $HARBOR_URL/pkg/maven/todomvc/com/containerreg
   <groupId>com.containerregistry.todo</groupId>
   <artifactId>todo-api</artifactId>
   <versioning>
-    <latest>0.0.1-local</latest>
-    <release>0.0.1-local</release>
+    <latest>0.0.2-local</latest>
+    <release>0.0.2-local</release>
     <versions>
       <version>0.0.1-local</version>
+      <version>0.0.2-local</version>
     </versions>
-    <lastUpdated>20261201113505</lastUpdated>
+    <lastUpdated>20261201114649</lastUpdated>
   </versioning>
 </metadata>
-$ U=$HARBOR_URL/pkg/maven/todomvc/com/containerregistry/todo/todo-api/0.0.1-local/todo-api-0.0.1-local.pom
+$ U=$HARBOR_URL/pkg/maven/todomvc/com/containerregistry/todo/todo-api/0.0.2-local/todo-api-0.0.2-local.pom
 $ curl -s -u "admin:$HARBOR_PASS" $U.sha1; echo; curl -s -u "admin:$HARBOR_PASS" $U | shasum -a 1
-de4fcb5d7a6678f113ae2acde7dae573bc18e93d
-de4fcb5d7a6678f113ae2acde7dae573bc18e93d  -
+966cf2d527beac178968fb453db8ec690f144122
+966cf2d527beac178968fb453db8ec690f144122  -
 ```
 
-(Captured after the first deploy, `0.0.1-local`.)
+`0.0.1-local` is an earlier deploy of the same build with an admin
+credential; the read-back below fetches it.
 
 ## Resolve it back
 

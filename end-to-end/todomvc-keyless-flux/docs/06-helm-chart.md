@@ -35,7 +35,8 @@ printf '%s' "$TOKEN" | helm registry login $HOST -u jwt --password-stdin
 helm push "todomvc-$VERSION.tgz" "oci://$HOST/todomvc/charts"
 ```
 
-With the `publisher` token of [2. Maven](03-maven.md#build-and-deploy-keyless):
+With the `publisher` token of [2. Maven](03-maven.md#build-and-deploy-keyless),
+for `VERSION=0.1.3`:
 
 ```console
 $ helm push todomvc-0.1.3.tgz oci://$HOST/todomvc/charts
