@@ -184,7 +184,10 @@ def require_features(h, *keys):
 
 
 def ensure_issuer(h, name, body, aud):
-    """body: online {"openid_config_url": ...} or offline {"issuer", "jwks_keys", "offline_validation": True}."""
+    """body: online {"issuer"} or offline {"issuer", "jwks_keys", "offline_validation": True}.
+
+    The issuer must equal the token's iss claim exactly, including any trailing slash.
+    """
     issuer = h.find("/trusted-issuers", name)
     if issuer is None:
         h.call("POST", "/trusted-issuers", {"name": name, "audience": aud, **body}, expect=(201,))

@@ -19,7 +19,9 @@ cache cannot link anything itself. A pull from it resolves in this order:
 2. each linked project in lookup order, and for a proxy cache also its upstream.
 
 That applies to every format: npm and Maven requests walk the same lookup
-order as image and chart pulls. Pushes and publishes always land in the
+order as image and chart pulls. A lookup walks at most 25 projects and follows
+at most 3 links (`linked_projects_max_lookup`, `linked_projects_max_depth` in
+System Settings); here every link is one step deep. Pushes and publishes always land in the
 project itself. Authorization is checked against the project only, so a client
 that may pull from it reads linked content without any grant on the linked
 project.

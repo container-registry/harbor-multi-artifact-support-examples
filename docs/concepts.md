@@ -32,7 +32,7 @@ change #658 removes it in the next release.
 
 ### Linked projects
 
-An opt-in commercial feature of 8gcr. A project links other projects in a
+An opt-in commercial feature of 8gcr, available from 2.16.1. A project links other projects in a
 *lookup order* that its admin sets. A pull from the project resolves in this
 order:
 
@@ -57,6 +57,9 @@ on. When a version exists in two projects, the lookup order decides.
   existence check `docker push` makes before uploading a new tag.
 - Proxy cache projects cannot link other projects. A project with links in or
   out cannot be deleted; unlink first.
+- A lookup walks at most 25 projects and follows at most 3 links. Both limits
+  are System Settings: `linked_projects_max_lookup` and
+  `linked_projects_max_depth`.
 
 The API is `/api/v2.0/projects/{project}/linked-projects` (list, link, reorder,
 unlink) and `.../linked-projects/lookup` (the resolved order). In the portal
@@ -90,6 +93,8 @@ robot secrets to stay self-contained.
 ## Package paths
 
 v2.16.0 serves packages under `/npm/<project>/`, `/maven/<project>/` and
-`/homebrew/<project>/`. Later builds, including every build with Linked
-Projects, move them to `/pkg/<format>/<project>/` and answer 404 on the old
-prefixes.
+`/homebrew/<project>/`. 2.16.1 and later serve them under
+`/pkg/<format>/<project>/` and answer 404 on the old prefixes. 2.16.1 also
+renames the feature from *Multi-Format Artifacts*
+(`enable_commercial_multi_format_artifacts`) to *Package Repositories*
+(`enable_commercial_package_repositories`).

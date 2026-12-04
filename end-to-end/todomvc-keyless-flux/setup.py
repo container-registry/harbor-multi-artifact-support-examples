@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Provision everything the TodoMVC example needs on an 8gcr instance with Linked Projects.
+"""Provision everything the TodoMVC example needs on 8gcr 2.16.1 or later.
 
   setup.py        registry side and keyless CI (idempotent)
   setup.py kind   trust the current kind cluster (run after every `kind create cluster`)
@@ -39,7 +39,7 @@ import harborlib as hl  # noqa: E402
 # order only decides which proxy is asked first after todomvc itself.
 LINKS = ["maven-central", "npmjs", "dockerhub"]
 PROJECT = "todomvc"
-FEATURES = ["enable_commercial_linked_projects", "enable_commercial_multi_format_artifacts",
+FEATURES = ["enable_commercial_linked_projects", "enable_commercial_package_repositories",
             "enable_commercial_federated_robot_accounts"]
 CI_ISSUER = "github-actions"
 KIND_ISSUER = "kind-todomvc"
@@ -63,11 +63,11 @@ def setup_projects(h):
 def setup_ci(h, aud, repo):
     setup_projects(h)
     hl.say("Trusted issuer: GitHub Actions OIDC")
-    # Online: Harbor reads the discovery document and follows GitHub's key rotation.
+    # Online: Harbor reads the discovery document under the issuer URL and follows
+    # GitHub's key rotation.
     issuer_id = hl.ensure_issuer(h, CI_ISSUER, {
         "description": "GitHub Actions OIDC, keyless CI",
-        "openid_config_url": f"{hl.GITHUB_OIDC}/.well-known/openid-configuration",
-        "offline_validation": False}, aud)
+        "issuer": hl.GITHUB_OIDC, "offline_validation": False}, aud)
     hl.say("Secretless robots for CI")
     push = hl.ensure_federated_robot(h, "todomvc-ci", "Keyless CI publishing (GitHub Actions)", issuer_id,
                                      hl.grant(hl.PUSH, PROJECT))

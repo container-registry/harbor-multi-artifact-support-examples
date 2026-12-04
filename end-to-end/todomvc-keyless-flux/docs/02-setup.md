@@ -8,16 +8,17 @@ create, so it is safe to rerun.
 
 ## Requirements
 
-8gcr with *Linked Projects*, *Multi-Format Artifacts* and *Federated Robot
-Accounts* enabled, all opt-in commercial features of 8gcr. `setup.py` checks
-them first:
+8gcr 2.16.1 or later with *Linked Projects*, *Package Repositories* and
+*Federated Robot Accounts* enabled, all opt-in commercial features of 8gcr.
+`setup.py` checks them first:
 
 ```console
 $ curl -s -u "admin:$HARBOR_PASS" $HARBOR_URL/api/v2.0/features \
-    | jq -r '.features[] | select(.section=="commercial" and .enabled) | .key'
+    | jq -r '.features[] | select(.section=="commercial" and .enabled) | .key' \
+    | grep -E 'linked|package|federated'
 enable_commercial_federated_robot_accounts
 enable_commercial_linked_projects
-enable_commercial_multi_format_artifacts
+enable_commercial_package_repositories
 ```
 
 ## Run the setup script
@@ -38,7 +39,7 @@ $ ./setup.py
   ok authenticated
 
 ==> Features
-  ok features enabled: enable_commercial_linked_projects, enable_commercial_multi_format_artifacts, enable_commercial_federated_robot_accounts
+  ok features enabled: enable_commercial_linked_projects, enable_commercial_package_repositories, enable_commercial_federated_robot_accounts
 
 ==> Registry endpoints (upstreams to cache from)
   ok endpoint maven-central id=2 maven -> https://repo1.maven.org/maven2
@@ -132,13 +133,15 @@ $ curl -s -u "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$
 ### Trusted issuer
 
 `audience` is required and immutable; issuer plus audience identifies the
-trusted issuer. Online validation fetches GitHub's discovery document and
-follows its key rotation.
+trusted issuer. The issuer must equal the token's `iss` claim exactly. Online
+validation fetches the discovery document under the issuer URL and follows
+GitHub's key rotation. `POST $API/trusted-issuers/validate` runs the same
+checks without saving.
 
 ```bash
 curl -su "admin:$HARBOR_PASS" -H 'Content-Type: application/json' -X POST "$API/trusted-issuers" \
   -d "{\"name\":\"github-actions\",\"audience\":\"$HOST\",\"offline_validation\":false,
-       \"openid_config_url\":\"https://token.actions.githubusercontent.com/.well-known/openid-configuration\"}"
+       \"issuer\":\"https://token.actions.githubusercontent.com\"}"
 ```
 
 The Kubernetes trusted issuer is created by `setup.py kind`, see
