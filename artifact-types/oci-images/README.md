@@ -10,7 +10,7 @@ Docker Hub. See [docs/concepts.md](../../docs/concepts.md#linked-projects).
 
 ## Prerequisites
 
-- 8gcr with *Linked Projects* (an opt-in commercial feature of 8gcr) enabled, admin credentials
+- 8gcr 2.16.1 or later with *Linked Projects* (an opt-in commercial feature of 8gcr) enabled, admin credentials
 - Docker, Python 3.10+
 
 ## Setup

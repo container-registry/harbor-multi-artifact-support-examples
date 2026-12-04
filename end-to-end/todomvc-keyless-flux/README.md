@@ -63,7 +63,7 @@ has the reasons.
 
 ## Prerequisites
 
-- 8gcr with *Linked Projects*, *Multi-Format Artifacts* and *Federated Robot Accounts* enabled (opt-in commercial features of 8gcr), and admin credentials
+- 8gcr 2.16.1 or later with *Linked Projects*, *Package Repositories* and *Federated Robot Accounts* enabled (opt-in commercial features of 8gcr), and admin credentials
 - a fork of this repository with GitHub Actions enabled
 - Docker, kind 0.33+, kubectl, Python 3.10+
 - for local builds: JDK 21 and Maven 3.9, Node 22

@@ -46,10 +46,10 @@ lib/harborlib.py        provisioning helpers every setup.py imports
 
 ## Requirements
 
-8gcr with *Multi-Format Artifacts* enabled (2.16 and later), an 8gcr release
-with *Linked Projects* for the OCI images and end-to-end examples, and
-*Federated Robot Accounts* for the keyless examples. All three are opt-in
-commercial features of 8gcr. Setup scripts need Python 3.10+ with
+8gcr 2.16 with *Package Repositories* enabled (called *Multi-Format
+Artifacts* in 2.16.0), 8gcr 2.16.1 or later with *Linked Projects* for the OCI
+images and end-to-end examples, and *Federated Robot Accounts* for the keyless
+examples. All three are opt-in commercial features of 8gcr. Setup scripts need Python 3.10+ with
 the standard library only, and read `HARBOR_URL`, `HARBOR_USER` (default
 `admin`) and `HARBOR_PASS`. Each example lists its other tools; for instance
 the end-to-end example's `setup.py kind` also calls `kubectl`.
