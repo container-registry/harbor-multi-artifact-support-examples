@@ -6,55 +6,64 @@ The ideas every example builds on. Measurements and the full reasoning for one
 concrete layout are in the end-to-end example's
 [concepts page](../end-to-end/todomvc-keyless-flux/docs/01-concepts.md).
 
-## Hosted, proxy cache, multi-project
+## Hosted, proxy cache, linked projects
 
 | Kind | Created with | Holds | Publishing |
 |---|---|---|---|
 | Hosted | a plain project | what you push | yes |
 | Proxy cache | `registry_id` of a registry endpoint (npmjs.org, Maven Central, Docker Hub, Homebrew, ...) | what clients pulled from upstream | no |
-| Multi-project | `metadata.multi_project: "true"` | what you push, plus ranked sub-projects for pulls | yes, into the multi-project itself |
+
+*Linked Projects* is not a third kind. Any project can link other projects,
+and a pull from it then also looks in them.
 
 ### Hosted
 
-A plain project. On 8gcr 2.16 the same project serves OCI images, Helm charts,
-npm and Maven; no package-type setting is needed.
+A plain project. The same project serves OCI images, Helm charts, npm and
+Maven; no package-type setting is needed.
 
 ### Proxy cache
 
 Bound at creation to a registry endpoint. A miss is fetched from upstream,
 streamed to the client and stored. The binding cannot be changed later.
 
-Keep proxy caches read-only. v2.16.0 still accepts
-`proxy_cache_allow_push: "true"` to publish into a proxy project, but 8gcr
-change #658 removes it in the next release. Publish to a hosted project and
-point clients at both:
+Keep proxy caches read-only and publish to a hosted project. v2.16.0 still
+accepts `proxy_cache_allow_push: "true"` to publish into a proxy project; 8gcr
+change #658 removes it in the next release.
 
-| Client | Resolve from the proxy | Publish to the hosted project |
-|---|---|---|
-| npm | `registry=` | a scope, `@scope:registry=` |
-| Maven | `<mirror>` with `mirrorOf *,!<hosted id>` | `distributionManagement` |
+### Linked projects
 
-### Multi-project
+An opt-in commercial feature of 8gcr, available from 2.16.1. A project links other projects in a
+*lookup order* that its admin sets. A pull from the project resolves in this
+order:
 
-New in 2.16, beta, part of *Multi-Format Artifacts*, an opt-in commercial feature of 8gcr. A pull
-resolves in this order:
+1. the project's own content,
+2. each linked project in lookup order, and for a proxy cache also its upstream.
 
-1. the multi-project's own content,
-2. its sub-projects by rank, and for a proxy-cache sub-project also its upstream.
+This holds for OCI images and Helm charts, and for npm and Maven: one project
+URL serves what you publish and, through linked proxies, everything you depend
+on. When a version exists in two projects, the lookup order decides.
 
-Pushes land in the multi-project itself. Authorization is checked against the
-multi-project only, so one pull grant covers all its sub-projects.
+- **Pushes stay in the project.** A push or publish never lands in a linked
+  project, and nothing pushed to the project may point at linked content.
+- **One grant.** Pull on the project is enough to pull linked content through
+  it, also from a private linked project. A private project can link a public
+  one; a public project cannot link a private one.
+- **`tags/list` merges own and cached tags.** It lists the project's own tags
+  plus the tags its linked projects hold; a linked proxy contributes only what
+  it has cached and is never asked upstream for a tag list. A version range
+  (Flux `semver`, `crane ls`) therefore sees everything you push to the
+  project, but not tags that exist only upstream.
+- **A miss asks the linked proxies' upstreams**, in lookup order, including the
+  existence check `docker push` makes before uploading a new tag.
+- Proxy cache projects cannot link other projects. A project with links in or
+  out cannot be deleted; unlink first.
+- A lookup walks at most 25 projects and follows at most 3 links. Both limits
+  are System Settings: `linked_projects_max_lookup` and
+  `linked_projects_max_depth`.
 
-Limits in 2.16.0:
-
-- **OCI only.** Resolution is wired into the `/v2/` manifest and blob routes.
-  npm and Maven requests to a multi-project do not consult sub-projects, even
-  though the API accepts a package proxy as a sub-project.
-- **`tags/list` is not aggregated.** It lists only the multi-project's own
-  tags, so a version range (Flux `semver`, `crane ls`) sees nothing that only a
-  sub-project holds. Pulling such content by tag still works.
-- **Misses go upstream.** A miss asks every proxy sub-project's upstream,
-  including the existence check `docker push` makes before uploading a new tag.
+The API is `/api/v2.0/projects/{project}/linked-projects` (list, link, reorder,
+unlink) and `.../linked-projects/lookup` (the resolved order). In the portal
+it is the **Linked Projects** tab of a project.
 
 ## Keyless: trusted issuers and secretless robots
 
@@ -84,5 +93,8 @@ robot secrets to stay self-contained.
 ## Package paths
 
 v2.16.0 serves packages under `/npm/<project>/`, `/maven/<project>/` and
-`/homebrew/<project>/`. Later builds move them to `/pkg/<format>/<project>/`
-and answer 404 on the old prefixes.
+`/homebrew/<project>/`. 2.16.1 and later serve them under
+`/pkg/<format>/<project>/` and answer 404 on the old prefixes. 2.16.1 also
+renames the feature from *Multi-Format Artifacts*
+(`enable_commercial_multi_format_artifacts`) to *Package Repositories*
+(`enable_commercial_package_repositories`).
