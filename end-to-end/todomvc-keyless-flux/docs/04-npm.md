@@ -21,8 +21,9 @@ lines and needs no scope mapping.
 
 `todomvc` is private, so the file names the credential, never its value. npm
 expands `${HARBOR_AUTH}` from the environment; set it to base64 of
-`jwt:<token>`. Harbor reads HTTP Basic from `_auth`; `_authToken` (Bearer) is
-not accepted.
+`jwt:<token>`. Harbor also accepts the bare token as `_authToken` (Bearer);
+`_auth` sends the same HTTP Basic credential as Maven, docker and helm. A robot
+*secret* works only as Basic.
 
 ```bash
 export HARBOR_AUTH="$(printf 'jwt:%s' "$TOKEN" | base64 | tr -d '\n')"

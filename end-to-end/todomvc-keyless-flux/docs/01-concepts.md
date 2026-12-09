@@ -118,7 +118,7 @@ A token that matches no robot is treated as anonymous.
 | Client | How the token is passed |
 |---|---|
 | Maven | `<server>` id `8gcr` (shared by the mirror and `distributionManagement`), `${env.HARBOR_USERNAME}` / `${env.HARBOR_PASSWORD}` |
-| npm | `//host/pkg/npm/todomvc/:_auth=${HARBOR_AUTH}` in the committed `.npmrc`, `HARBOR_AUTH` = base64 of `jwt:<token>`. `_authToken` (Bearer) is not accepted. |
+| npm | `//host/pkg/npm/todomvc/:_auth=${HARBOR_AUTH}` in the committed `.npmrc`, `HARBOR_AUTH` = base64 of `jwt:<token>`. `_authToken=<token>` (Bearer) also works. |
 | docker, helm | `login -u jwt --password-stdin` |
 | Flux source-controller | ServiceAccount annotations, `credential.auth.fluxcd.io/username: jwt` |
 | kubelet | KEP-4412 credential provider returning `jwt` and the pod's ServiceAccount token |
