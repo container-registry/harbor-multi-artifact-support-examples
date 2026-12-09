@@ -8,7 +8,7 @@ Usage: HARBOR_URL=https://harbor.example.com HARBOR_PASS=... ./setup.py
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import harborlib as hl  # noqa: E402
 
 MIRROR = "mirror"
@@ -32,8 +32,7 @@ def provision(h):
     hl.say("The mirror project and its links")
     hl.ensure_hosted_project(h, MIRROR, public=True)
     hl.ensure_linked_projects(h, MIRROR, [(name, rank) for rank, (name, _, _) in enumerate(UPSTREAMS, 1)])
-    host = h.url.split("://", 1)[1]
-    print(f"    mirror endpoint for every upstream -> https://{host}/v2/{MIRROR}")
+    print(f"    mirror endpoint for every upstream -> {h.url}/v2/{MIRROR}")
 
 
 if __name__ == "__main__":

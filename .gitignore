@@ -29,4 +29,4 @@ __pycache__/
 brew.env
 
 # Rendered node configs of the mirror scenario
-mirror/build/
+scenarios/mirror/build/

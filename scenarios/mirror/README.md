@@ -2,7 +2,7 @@
 
 **Level:** scenario · **Artifact types:** OCI images (proxy) · **Keyless:** no (anonymous pulls)
 
-[← Example catalogue](../README.md)
+[← Example catalogue](../../README.md)
 
 Container runtimes configure mirrors per upstream host: one entry for
 `docker.io`, one for `ghcr.io`, one for `quay.io`, and so on. A Harbor
@@ -28,10 +28,10 @@ proxy caches in rank order:
 
 - An 8gcr build with *Linked Projects* (beta, an opt-in commercial feature of
   8gcr), admin credentials. The transcripts ran on an 8gcr 2.17.0 development
-  build; the 2.16 [shared demo](../docs/shared-demo.md) does not have it.
+  build; the 2.16 [shared demo](../../docs/shared-demo.md) does not have it.
 - Python 3.10+
-- For the runtime check: Docker and kind 0.33 (kindest/node with containerd
-  2.3), or a k3s node
+- For the runtime check: Docker, kind 0.33 (kindest/node with containerd
+  2.3) and Perl; or a k3s node
 
 ## Setup
 
@@ -112,7 +112,9 @@ path must carry `/v2/<project>`. For comparison,
 [`containerd/per-project/certs.d/`](containerd/per-project/certs.d) is the
 setup without linking: the same five files, each with a different project in
 the path (`/v2/mirror-dockerhub`, `/v2/mirror-ghcr`, ...). Adding an upstream
-there means a new path on every node; with `mirror` it is a link in Harbor.
+needs a new per-host entry on every node in either layout. With `mirror` that
+entry uses the same `/v2/mirror` endpoint and Harbor gets a new link; reordering
+links needs no node change.
 
 On k3s, [`k3s/registries.yaml`](k3s/registries.yaml) gives every upstream the
 same endpoint. k3s turns an endpoint with a `/v2/...` path into
@@ -130,7 +132,9 @@ mirrors:
 ```
 
 The k3s file was checked with k3s v1.35.5+k3s1 against a project of the same
-shape; the containerd files below.
+shape; the containerd files below were checked with kind (containerd 2.3.4).
+k3s reads `registries.yaml` at startup, so restart `k3s` or `k3s-agent` on each
+node after changing it.
 
 ### Pull through the mirror on a kind node
 

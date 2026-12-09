@@ -4,10 +4,10 @@ name: scenario mirror
 
 on:
   pull_request:
-    paths: [mirror/**, lib/**, .github/workflows/scenario-mirror.yml]
+    paths: [scenarios/mirror/**, lib/**, .github/workflows/scenarios-mirror.yml]
   push:
     branches: [main]
-    paths: [mirror/**, lib/**, .github/workflows/scenario-mirror.yml]
+    paths: [scenarios/mirror/**, lib/**, .github/workflows/scenarios-mirror.yml]
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: mirror
+        working-directory: scenarios/mirror
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

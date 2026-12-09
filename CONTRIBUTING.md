@@ -8,9 +8,9 @@ The top-level directory is the level:
 |---|---|---|
 | `artifact-types/<type>/` | artifact type | one format, push or proxy and pull, nothing else |
 | `end-to-end/<name>/` | end to end | several formats wired into a delivery flow |
-| `mirror/` | scenario | node-wide registry mirrors through Linked Projects |
+| `scenarios/<name>/` | scenario | node or platform setups, such as registry mirrors through Linked Projects |
 
-A new level, for example `scenarios/` for air-gapped installs or replication,
+A new level, for example `air-gapped/` for offline installs,
 is a new top-level directory that follows the contract below. Add it to the
 level list in [README.md](README.md).
 
