@@ -286,8 +286,8 @@ def robot_with_secret(h, name, desc, perms, env_file):
 
 
 def pkg_url(h, fmt, project):
-    """Package endpoint URL. v2.16.0 serves /<fmt>/; later builds /pkg/<fmt>/ (set PKG_ROOT=/pkg)."""
-    return f"{h.url}{os.environ.get('PKG_ROOT', '')}/{fmt}/{project}"
+    """Package endpoint URL. 8gcr 2.16.1 and later serve every format under /pkg/<fmt>/."""
+    return f"{h.url}/pkg/{fmt}/{project}"
 
 
 def write_secret_file(path, content):
