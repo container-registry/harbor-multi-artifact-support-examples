@@ -150,6 +150,9 @@ def ensure_linked_projects(h, name, links):
     """
     _, have = h.call("GET", f"/projects/{name}/linked-projects")
     have = {link["linked_project_name"]: link for link in have or []}
+    extra = sorted(set(have) - set(links))
+    if extra:
+        die(f"{name} also links {extra}; unlink them so the lookup order stays predictable.")
     for rank, link in enumerate(links, 1):
         if link not in have:
             h.call("POST", f"/projects/{name}/linked-projects",
@@ -162,9 +165,6 @@ def ensure_linked_projects(h, name, links):
         # Every insert or move shifts the ranks of the other links.
         _, now = h.call("GET", f"/projects/{name}/linked-projects")
         have = {link["linked_project_name"]: link for link in now or []}
-    extra = sorted(set(have) - set(links))
-    if extra:
-        die(f"{name} also links {extra}; unlink them so the lookup order stays predictable.")
     _, lookup = h.call("GET", f"/projects/{name}/linked-projects/lookup")
     order = [e["project_name"] for e in lookup or []]
     if order != [name, *links]:
