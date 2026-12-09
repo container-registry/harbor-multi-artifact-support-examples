@@ -1,0 +1,13 @@
+# Throwaway cluster whose containerd reads the hosts.toml files from ./build/certs.d.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: mirror
+containerdConfigPatches:
+- |-
+  [plugins."io.containerd.cri.v1.images".registry]
+    config_path = "/etc/containerd/certs.d"
+nodes:
+- role: control-plane
+  extraMounts:
+  - hostPath: build/certs.d
+    containerPath: /etc/containerd/certs.d

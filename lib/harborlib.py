@@ -165,6 +165,38 @@ def ensure_multi_project(h, name, subs, public=False):
         die(f"{name} also resolves through {sorted(extra)}; remove them so pulls stay predictable.")
 
 
+def ensure_feature(h, key):
+    """Turn on a feature gate (Configuration -> Features). /configurations refuses feature keys."""
+    _, body = h.call("GET", "/features")
+    feature = next((f for f in body.get("features", []) if f["key"] == key), None)
+    if feature is None:
+        die(f"feature {key} is unknown to this instance; it needs an 8gcr build that ships it.")
+    if not feature["enabled"]:
+        if not feature.get("editable"):
+            die(f"feature {key} is off and locked by the environment or CONFIG_OVERWRITE_JSON.")
+        h.call("PUT", f"/features/{key}", {"enabled": True})
+    ok(f"feature {key} enabled{' (beta)' if feature.get('beta') else ''}")
+
+
+def ensure_linked_projects(h, name, links):
+    """links: [(project name, rank)]. Ranks are dense from 1, lower is searched first."""
+    _, have_list = h.call("GET", f"/projects/{name}/linked-projects")
+    have = {link["linked_project_name"]: link for link in have_list or []}
+    extra = set(have) - {p for p, _ in links}
+    if extra:
+        die(f"{name} also links {sorted(extra)}; remove them so the lookup order stays predictable.")
+    for linked, rank in links:
+        if linked not in have:
+            h.call("POST", f"/projects/{name}/linked-projects",
+                   {"linked_project_name": linked, "rank": rank}, expect=(201,))
+        elif have[linked]["rank"] != rank:
+            h.call("PUT", f"/projects/{name}/linked-projects/{have[linked]['linked_project_id']}",
+                   {"rank": rank})
+        ok(f"{name} -> linked project {linked} rank {rank}")
+    _, lookup = h.call("GET", f"/projects/{name}/linked-projects/lookup")
+    ok("lookup order: " + " -> ".join(e["project_name"] for e in lookup))
+
+
 def ensure_issuer(h, name, body, aud):
     """body: online {"openid_config_url": ...} or offline {"issuer", "jwks_keys", "offline_validation": True}."""
     issuer = h.find("/trusted-issuers", name)

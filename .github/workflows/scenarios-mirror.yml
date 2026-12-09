@@ -1,0 +1,29 @@
+# Checks the mirror scenario without credentials: the setup script compiles and the
+# node configs parse. Provisioning needs admin credentials on an instance with Linked Projects.
+name: scenario mirror
+
+on:
+  pull_request:
+    paths: [scenarios/mirror/**, lib/**, .github/workflows/scenarios-mirror.yml]
+  push:
+    branches: [main]
+    paths: [scenarios/mirror/**, lib/**, .github/workflows/scenarios-mirror.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scenarios/mirror
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: python3 setup.py --help
+      - name: Node configs parse
+        run: |
+          python3 -c 'import glob, tomllib; [tomllib.load(open(f, "rb")) for f in glob.glob("containerd/**/hosts.toml", recursive=True)]'
+          ruby -ryaml -e 'YAML.load_file("k3s/registries.yaml"); YAML.load_file("kind.yaml")'

@@ -27,3 +27,6 @@ brew.env
 __pycache__/
 .robot.env
 brew.env
+
+# Rendered node configs of the mirror scenario
+scenarios/mirror/build/

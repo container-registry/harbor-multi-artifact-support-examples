@@ -1,0 +1,5 @@
+server = "https://registry-1.docker.io"
+
+[host."https://harbor.example.com/v2/mirror"]
+  capabilities = ["pull", "resolve"]
+  override_path = true
