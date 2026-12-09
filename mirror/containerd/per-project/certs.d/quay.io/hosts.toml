@@ -1,0 +1,5 @@
+server = "https://quay.io"
+
+[host."https://harbor.example.com/v2/mirror-quay"]
+  capabilities = ["pull", "resolve"]
+  override_path = true
