@@ -29,7 +29,7 @@ All calls live in `src/api.js`.
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # -> dist/
-npm run preview
+npm run preview  # proxies /api to http://localhost:8080
 ```
 
 ## Registry
@@ -43,4 +43,5 @@ the configured registry.
 The API base URL comes from `VITE_API_BASE` at build time. Unset (`npm run dev`)
 it is `http://localhost:8080`; `.env.production` sets it empty for
 `npm run build`, so the bundle calls `/api` on its own origin and nginx in the
-image forwards that to `API_UPSTREAM`.
+image forwards that to `API_UPSTREAM`. `npm run preview` forwards `/api` to
+`http://localhost:8080` (`vite.config.js`).

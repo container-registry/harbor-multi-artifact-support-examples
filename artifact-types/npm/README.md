@@ -51,8 +51,9 @@ registry=${HARBOR_URL}/pkg/npm/npmjs/
 
 ## Run
 
-Publish. Harbor reads HTTP Basic from `_auth`; `_authToken` (Bearer) is not
-accepted. The credential goes into a user config, not the tracked `.npmrc`:
+Publish. Harbor accepts a robot secret only as HTTP Basic, so it goes into
+`_auth`; `_authToken` (Bearer) works for federated tokens, not for secrets.
+The credential goes into a user config, not the tracked `.npmrc`:
 
 ```console
 $ set -a; . ./.robot.env; set +a
