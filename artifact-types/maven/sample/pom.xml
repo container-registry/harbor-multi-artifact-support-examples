@@ -17,7 +17,7 @@
   <distributionManagement>
     <repository>
       <id>example-hosted</id>
-      <url>${env.HARBOR_URL}/maven/example-maven</url>
+      <url>${env.HARBOR_URL}/pkg/maven/example-maven</url>
     </repository>
   </distributionManagement>
 </project>

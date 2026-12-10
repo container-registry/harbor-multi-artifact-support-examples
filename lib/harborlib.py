@@ -135,38 +135,59 @@ def ensure_hosted_project(h, name, public=True):
     want = str(public).lower()
     p = h.project(name, {"metadata": {"public": want}})
     meta = p.get("metadata") or {}
-    if p.get("registry_id") or meta.get("multi_project") == "true" or meta.get("public") != want:
+    # Multi-projects (later renamed project groups) are create-only; the old layout's cannot be reused.
+    legacy = meta.get("multi_project") == "true" or meta.get("is_project_group") == "true"
+    if p.get("registry_id") or legacy or meta.get("public") != want:
         die(f"project {name} must be a plain project with public={want}. Delete or fix it and re-run.")
     ok(f"project {name} (hosted, {'public' if public else 'private'})")
 
 
-def ensure_multi_project(h, name, subs, public=False):
-    """subs: [(sub-project name, rank)]. Sub-project resolution covers OCI pulls only."""
-    want = str(public).lower()
-    p = h.project(name, {"metadata": {"public": want, "multi_project": "true"}})
-    meta = p.get("metadata") or {}
-    if meta.get("multi_project") != "true" or p.get("registry_id"):
-        die(f"project {name} exists but is not a multi-project; the flag is create-only. "
-            "Delete it and re-run.")
-    if meta.get("public") != want:
-        die(f"project {name} has public={meta.get('public')}, expected {want}. "
-            "Change it under Project -> Configuration and re-run.")
-    _, refs = h.call("GET", f"/projects/{name}/subprojects")
-    have = {r["sub_project_name"]: r for r in refs or []}
-    for sub, rank in subs:
-        if sub not in have:
-            h.call("POST", f"/projects/{name}/subprojects",
-                   {"sub_project_name": sub, "rank": rank}, expect=(201,))
-        elif have[sub]["rank"] != rank:
-            h.call("PUT", f"/projects/{name}/subprojects/{have[sub]['sub_project_id']}", {"rank": rank})
-        ok(f"{name} -> sub-project {sub} rank {rank}")
-    extra = set(have) - {s for s, _ in subs}
+def ensure_linked_projects(h, name, links):
+    """links: project names in lookup order. Linked Projects is an opt-in commercial feature of 8gcr.
+
+    A pull from name looks in name itself first, then in each linked project in this
+    order. Pushes always land in name.
+    """
+    _, have = h.call("GET", f"/projects/{name}/linked-projects")
+    have = {link["linked_project_name"]: link for link in have or []}
+    extra = sorted(set(have) - set(links))
     if extra:
-        die(f"{name} also resolves through {sorted(extra)}; remove them so pulls stay predictable.")
+        die(f"{name} also links {extra}; unlink them so the lookup order stays predictable.")
+    for rank, link in enumerate(links, 1):
+        if link not in have:
+            h.call("POST", f"/projects/{name}/linked-projects",
+                   {"linked_project_name": link, "rank": rank}, expect=(201,))
+        elif have[link]["rank"] != rank:
+            h.call("PUT", f"/projects/{name}/linked-projects/{have[link]['linked_project_id']}",
+                   {"rank": rank})
+        else:
+            continue
+        # Every insert or move shifts the ranks of the other links.
+        _, now = h.call("GET", f"/projects/{name}/linked-projects")
+        have = {link["linked_project_name"]: link for link in now or []}
+    _, lookup = h.call("GET", f"/projects/{name}/linked-projects/lookup")
+    order = [e["project_name"] for e in lookup or []]
+    if order != [name, *links]:
+        die(f"lookup order of {name} is {order}, expected {[name, *links]}. "
+            "A linked project links further projects; unlink those or adjust this script.")
+    ok(f"{name} lookup order: {' -> '.join(order)}")
+
+
+def require_features(h, *keys):
+    """Stop unless every feature key is enabled, for example enable_commercial_linked_projects."""
+    _, body = h.call("GET", "/features")
+    enabled = {f["key"] for f in (body or {}).get("features", []) if f.get("enabled")}
+    missing = [k for k in keys if k not in enabled]
+    if missing:
+        die(f"enable {', '.join(missing)} under Administration -> Configuration and re-run.")
+    ok("features enabled: " + ", ".join(keys))
 
 
 def ensure_issuer(h, name, body, aud):
-    """body: online {"openid_config_url": ...} or offline {"issuer", "jwks_keys", "offline_validation": True}."""
+    """body: online {"issuer"} or offline {"issuer", "jwks_keys", "offline_validation": True}.
+
+    The issuer must equal the token's iss claim exactly, including any trailing slash.
+    """
     issuer = h.find("/trusted-issuers", name)
     if issuer is None:
         h.call("POST", "/trusted-issuers", {"name": name, "audience": aud, **body}, expect=(201,))
@@ -265,8 +286,8 @@ def robot_with_secret(h, name, desc, perms, env_file):
 
 
 def pkg_url(h, fmt, project):
-    """Package endpoint URL. v2.16.0 serves /<fmt>/; later builds /pkg/<fmt>/ (set PKG_ROOT=/pkg)."""
-    return f"{h.url}{os.environ.get('PKG_ROOT', '')}/{fmt}/{project}"
+    """Package endpoint URL. 8gcr 2.16.1 and later serve every format under /pkg/<fmt>/."""
+    return f"{h.url}/pkg/{fmt}/{project}"
 
 
 def write_secret_file(path, content):

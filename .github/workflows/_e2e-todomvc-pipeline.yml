@@ -18,13 +18,13 @@ on:
 
 env:
   REGISTRY: demo.container-registry.com
-  # Hosted projects that CI publishes into. Resolution goes through the read-only
-  # proxies named in the .npmrc and .mvn/settings.xml under end-to-end/todomvc-keyless-flux/apps.
-  # v2.16.0 serves /npm/ and /maven/; later builds move them to /pkg/npm/ and /pkg/maven/.
-  NPM_HOSTED: https://demo.container-registry.com/npm/todomvc-npm/
-  MAVEN_HOSTED: https://demo.container-registry.com/maven/todomvc-maven
-  # The multi-project: app images, the Helm chart, and Docker Hub through its sub-project.
+  # One project for everything: CI publishes the jar, the npm package, the images and
+  # the chart into it, and every client resolves its dependencies from it. todomvc
+  # looks in its linked proxy projects (maven-central, npmjs, dockerhub) for what it
+  # does not hold itself.
   OCI_PROJECT: demo.container-registry.com/todomvc
+  NPM_REGISTRY: https://demo.container-registry.com/pkg/npm/todomvc/
+  MAVEN_REPOSITORY: https://demo.container-registry.com/pkg/maven/todomvc
 
 jobs:
   maven:
@@ -44,18 +44,33 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-      - id: auth
+      # todomvc is private, so every Maven step reads with a token. GitHub's is valid
+      # for 5 minutes, so each step mints its own.
+      - id: auth-version
         uses: ./.github/actions/8gcr-token
         with:
           audience: ${{ env.REGISTRY }}
-      - name: Build through the maven-central proxy cache
+      - name: Set the version
         env:
-          HARBOR_USERNAME: ${{ steps.auth.outputs.username }}
-          HARBOR_PASSWORD: ${{ steps.auth.outputs.password }}
-        run: |
-          mvn -B -s .mvn/settings.xml versions:set -DnewVersion="${{ steps.version.outputs.version }}" -DgenerateBackupPoms=false
-          mvn -B -s .mvn/settings.xml verify
-      # A fresh token: GitHub's is valid for 5 minutes, and the build above can outlast it.
+          HARBOR_USERNAME: ${{ steps.auth-version.outputs.username }}
+          HARBOR_PASSWORD: ${{ steps.auth-version.outputs.password }}
+        run: mvn -B -s .mvn/settings.xml versions:set -DnewVersion="${{ steps.version.outputs.version }}" -DgenerateBackupPoms=false
+      - id: auth-build
+        uses: ./.github/actions/8gcr-token
+        with:
+          audience: ${{ env.REGISTRY }}
+      - name: Build through todomvc
+        env:
+          HARBOR_USERNAME: ${{ steps.auth-build.outputs.username }}
+          HARBOR_PASSWORD: ${{ steps.auth-build.outputs.password }}
+        run: mvn -B -s .mvn/settings.xml verify
+      # The image job packages this jar instead of building it a second time.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: todo-api-jar
+          path: end-to-end/todomvc-keyless-flux/apps/todo-api/target/todo-api-*.jar
+          if-no-files-found: error
+          retention-days: 1
       - id: auth-publish
         if: inputs.publish
         uses: ./.github/actions/8gcr-token
@@ -68,7 +83,7 @@ jobs:
           HARBOR_PASSWORD: ${{ steps.auth-publish.outputs.password }}
         run: |
           mvn -B -s .mvn/settings.xml deploy -DskipTests
-          echo "Published \`com.containerregistry.todo:todo-api:${{ steps.version.outputs.version }}\` to $MAVEN_HOSTED" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published \`com.containerregistry.todo:todo-api:${{ steps.version.outputs.version }}\` to $MAVEN_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"
 
   npm:
     runs-on: ubuntu-latest
@@ -86,12 +101,29 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      # Both projects in .npmrc are public, so installing needs no credential.
-      - name: Install through the npmjs proxy cache
-        run: npm ci
-      - run: npm run build
-      # Minted after the build: the token is valid for 5 minutes.
       - id: auth
+        uses: ./.github/actions/8gcr-token
+        with:
+          audience: ${{ env.REGISTRY }}
+      - name: Install through todomvc and build
+        env:
+          HARBOR_PASSWORD: ${{ steps.auth.outputs.password }}
+        run: |
+          # The committed .npmrc reads _auth from HARBOR_AUTH; nothing is written to disk.
+          HARBOR_AUTH="$(printf 'jwt:%s' "$HARBOR_PASSWORD" | base64 | tr -d '\n')"
+          echo "::add-mask::$HARBOR_AUTH"
+          export HARBOR_AUTH
+          npm ci
+          npm run build
+      # The image job packages this build instead of installing a second time.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: todo-ui-dist
+          path: end-to-end/todomvc-keyless-flux/apps/todo-ui/dist
+          if-no-files-found: error
+          retention-days: 1
+      # A fresh token: GitHub's is valid for 5 minutes.
+      - id: auth-publish
         if: inputs.publish
         uses: ./.github/actions/8gcr-token
         with:
@@ -99,29 +131,37 @@ jobs:
       - name: Publish the package
         if: inputs.publish
         env:
-          HARBOR_PASSWORD: ${{ steps.auth.outputs.password }}
+          HARBOR_PASSWORD: ${{ steps.auth-publish.outputs.password }}
         run: |
-          # Harbor reads HTTP Basic from _auth; _authToken is not accepted. The credential
-          # goes into a user config outside the checkout, not into the tracked .npmrc.
-          auth="$(printf 'jwt:%s' "$HARBOR_PASSWORD" | base64 | tr -d '\n')"
-          echo "::add-mask::$auth"
-          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
-          echo "//${NPM_HOSTED#https://}:_auth=$auth" > "$NPM_CONFIG_USERCONFIG"
+          HARBOR_AUTH="$(printf 'jwt:%s' "$HARBOR_PASSWORD" | base64 | tr -d '\n')"
+          echo "::add-mask::$HARBOR_AUTH"
+          export HARBOR_AUTH
           npm version "${{ steps.version.outputs.version }}" --no-git-tag-version
           npm publish
-          echo "Published \`@todomvc/todo-ui@${{ steps.version.outputs.version }}\` to $NPM_HOSTED" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published \`@todomvc/todo-ui@${{ steps.version.outputs.version }}\` to $NPM_REGISTRY" >> "$GITHUB_STEP_SUMMARY"
 
   images:
+    needs: [maven, npm]
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        app: [todo-api, todo-ui]
+        include:
+          - app: todo-api
+            artifact: todo-api-jar
+            path: target
+          - app: todo-ui
+            artifact: todo-ui-dist
+            path: dist
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - id: version
         uses: ./.github/actions/version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: end-to-end/todomvc-keyless-flux/apps/${{ matrix.app }}/${{ matrix.path }}
       - id: auth
         uses: ./.github/actions/8gcr-token
         with:
@@ -138,8 +178,8 @@ jobs:
           context: end-to-end/todomvc-keyless-flux/apps/${{ matrix.app }}
           load: true
           provenance: false
-          # Base images resolve through the multi-project, which serves them from its
-          # Docker Hub sub-project. The login above is what lets buildx read it.
+          # Base images resolve through todomvc, which serves them from its linked
+          # dockerhub proxy. The login above is what lets buildx read it.
           build-args: |
             BASE_REGISTRY=${{ env.OCI_PROJECT }}/library
           tags: |
@@ -231,23 +271,27 @@ jobs:
           for app in todo-api todo-ui; do docker pull "$OCI_PROJECT/$app:${{ github.sha }}"; done
           helm show chart "oci://$OCI_PROJECT/charts/todomvc" --version "${{ needs.chart.outputs.version }}"
       - name: npm package
+        working-directory: end-to-end/todomvc-keyless-flux/apps/todo-ui
         env:
           HARBOR_PASSWORD: ${{ steps.auth.outputs.password }}
         run: |
-          auth="$(printf 'jwt:%s' "$HARBOR_PASSWORD" | base64 | tr -d '\n')"
-          echo "::add-mask::$auth"
-          cd "$(mktemp -d)"
-          # The committed .npmrc plus the credential: the scope resolves from the hosted project.
-          cp "$GITHUB_WORKSPACE/end-to-end/todomvc-keyless-flux/apps/todo-ui/.npmrc" .
-          echo "//${NPM_HOSTED#https://}:_auth=$auth" >> .npmrc
+          # The committed .npmrc: the package resolves from the project it was published to.
+          HARBOR_AUTH="$(printf 'jwt:%s' "$HARBOR_PASSWORD" | base64 | tr -d '\n')"
+          echo "::add-mask::$HARBOR_AUTH"
+          export HARBOR_AUTH
           npm view "@todomvc/todo-ui@${{ needs.npm.outputs.version }}" name version dist.tarball
+      # A fresh token: the pulls above can take most of the first one's 5 minutes.
+      - id: auth-maven
+        uses: ./.github/actions/8gcr-token
+        with:
+          audience: ${{ env.REGISTRY }}
       - name: Maven artifact
         env:
           HARBOR_USERNAME: jwt
-          HARBOR_PASSWORD: ${{ steps.auth.outputs.password }}
+          HARBOR_PASSWORD: ${{ steps.auth-maven.outputs.password }}
         run: |
-          # A cold local repository, so a hit proves the jar came back over the network.
+          # A cold local repository, so a hit proves the jar came back over the network,
+          # through the same mirror the build resolves from.
           mvn -B -s end-to-end/todomvc-keyless-flux/apps/todo-api/.mvn/settings.xml -Dmaven.repo.local="$(mktemp -d)" \
             dependency:get -Dtransitive=false \
-            -DremoteRepositories="8gcr-hosted::default::$MAVEN_HOSTED" \
             -Dartifact="com.containerregistry.todo:todo-api:${{ needs.maven.outputs.version }}"

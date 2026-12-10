@@ -11,12 +11,17 @@ runs steps 2 to 5 from two entry points:
 | [`e2e-todomvc-publish.yml`](../../../.github/workflows/e2e-todomvc-publish.yml) | push to `main` that changes the example, `lib/` or `.github/`, and `workflow_dispatch` of `main` | true | `todomvc-ci`, push and pull |
 
 ```
-maven   resolve via maven-central, verify, deploy jar to todomvc-maven
-npm     resolve via npmjs, build, publish @todomvc/todo-ui to todomvc-npm
-images  (todo-api, todo-ui) base images via todomvc, build, push to todomvc
-  └─ chart   helm package, push to todomvc/charts
+maven   resolve through todomvc, verify, deploy the jar to todomvc
+npm     install through todomvc, build, publish @todomvc/todo-ui to todomvc
+images  after maven and npm, for todo-api and todo-ui: package the jar or dist/,
+        base images through todomvc, push to todomvc
+chart   after images: helm package, push to todomvc/charts
 verify  after all four: pull images and chart, npm view, mvn dependency:get (publish only)
 ```
+
+Every job talks to one project, `todomvc`, and the pipeline has one
+registry setting per client: `OCI_PROJECT`, `NPM_REGISTRY` and
+`MAVEN_REPOSITORY` all point at it.
 
 ## Who may push
 
@@ -41,22 +46,24 @@ token for aud=demo.container-registry.com event_name=pull_request ref=refs/pull/
 
 **The token is valid for 300 seconds.** The first run of this pipeline minted
 one token at the start of the Maven job and used it for `mvn deploy` seven
-minutes later:
+minutes later; the deploy failed with
+`status code: 401, reason phrase: Unauthorized (401)`.
 
-```console
-[ERROR] Failed to execute goal org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy (default-deploy) on project todo-api: Failed to deploy artifacts: Could not transfer artifact com.containerregistry.todo:todo-api:pom:0.1.12 from/to 8gcr (https://demo.container-registry.com/maven/todomvc-maven): status code: 401, reason phrase: Unauthorized (401)
-```
-
-So every job mints a second token right before it pushes. How each client
-takes the token:
+`todomvc` is private, so reads need a token too. Every step that talks to the
+registry mints its own token right before it runs: setting the version,
+the Maven build, the deploy, the npm install, the publish, the image login and
+the push. How each client takes the token:
 
 ```bash
 printf '%s' "$TOKEN" | docker login $HOST -u jwt --password-stdin
 printf '%s' "$TOKEN" | helm registry login $HOST -u jwt --password-stdin
-export NPM_CONFIG_USERCONFIG="$(mktemp)"
-echo "//$HOST/npm/todomvc-npm/:_auth=$(printf 'jwt:%s' "$TOKEN" | base64 | tr -d '\n')" > "$NPM_CONFIG_USERCONFIG"
+export HARBOR_AUTH="$(printf 'jwt:%s' "$TOKEN" | base64 | tr -d '\n')"     # read by the committed .npmrc
 HARBOR_USERNAME=jwt HARBOR_PASSWORD="$TOKEN" mvn -s .mvn/settings.xml deploy
 ```
+
+The image builds hold no token for package resolution at all: they package
+the jar and `dist/` that the Maven and npm jobs uploaded as workflow artifacts
+([4. Images](05-images.md#build-and-push)).
 
 ## Versions
 
@@ -70,8 +77,8 @@ reads each job's version from its outputs.
 ## Pull requests can read, not push
 
 On a pull request the same jobs run with `publish: false`. The token resolves
-to `todomvc-ci-pr`, which is enough to pull base images through the private
-`todomvc` project, so the image builds succeed. Each image job then tries to
+to `todomvc-ci-pr`, which may pull from `todomvc`. That is enough to resolve
+Maven and npm dependencies and base images through it, so the builds succeed. Each image job then tries to
 push with a fresh token and expects to be refused. From a run on
 [PR #12](https://github.com/container-registry/harbor-multi-artifact-support-examples/pull/12):
 
@@ -82,49 +89,21 @@ error from registry: unauthorized to access repository: todomvc/todo-api, action
 
 ## Read back
 
-After a publish, `verify` reads everything back on a clean runner. From the
-publish run 44645789533:
+After a publish, `verify` reads everything back on a clean runner, with the
+committed client configuration and a pull of each artifact from `todomvc`.
+It first logs in as shown under [The token](#the-token): `docker login`,
+`helm registry login` and the `HARBOR_AUTH` export.
 
-```console
-Status: Downloaded newer image for demo.container-registry.com/todomvc/todo-api:bfa6cd622e89eddf64c7845059ce0d64f7ac1f6f
-Status: Downloaded newer image for demo.container-registry.com/todomvc/todo-ui:bfa6cd622e89eddf64c7845059ce0d64f7ac1f6f
-Pulled: demo.container-registry.com/todomvc/charts/todomvc:0.1.13
-name = 'todomvc-todo-ui'
-version = '0.1.13'
-[INFO] Resolving com.containerregistry.todo:todo-api:jar:0.1.13
-[INFO] BUILD SUCCESS
+```bash
+docker pull "$OCI_PROJECT/todo-api:$GITHUB_SHA"      # and todo-ui
+helm show chart "oci://$OCI_PROJECT/charts/todomvc" --version "$CHART_VERSION"
+npm view "@todomvc/todo-ui@$NPM_VERSION" name version dist.tarball
+mvn -s .mvn/settings.xml -Dmaven.repo.local="$(mktemp -d)" dependency:get -Dtransitive=false \
+  -Dartifact="com.containerregistry.todo:todo-api:$MAVEN_VERSION"
 ```
 
-That run predates the split into hosted and proxy projects and the package
-rename to `@todomvc/todo-ui`. The publish and read-back of the current layout
-are shown in [2. Maven](03-maven.md#resolve-it-back) and
-[3. npm](04-npm.md#resolve-it-back).
-
-## Timings
-
-Publish run 44645789533 on 2026-11-20, the second run against the freshly set
-up demo:
-
-| Job | Duration | Of which |
-|---|---|---|
-| npm | 22 s | `npm ci` + build + publish |
-| images (todo-ui) | 51 s | |
-| maven | 5 min 56 s | `versions:set` 2:08, `verify` 3:03, `deploy` 31 s (54 MB jar at 3.9 MB/s) |
-| images (todo-api) | 5 min 56 s | Maven inside `docker build` 4:43 |
-| chart | 13 s | |
-| verify | 2 min 58 s | `dependency:get` 2:24 |
-| whole run | 9 min 20 s | |
-
-The Maven numbers are dominated by the proxy cache going upstream for files it
-dropped instead of storing ([2. Maven](03-maven.md#the-proxy-cache-fills-less-than-it-serves)).
-
-Maven job on pull requests, with and without the hosted project as a
-resolution source ([2. Maven](03-maven.md#the-client-configuration)):
-
-| Run | Hosted project in resolution | Lookups against `8gcr-hosted` | `versions:set` | `verify` | Maven job |
-|---|---|---|---|---|---|
-| 44653689841 | yes | 273 | 3:49 | 4:49 | 9 min 2 s |
-| 44691004859 | no | 0 | 2:24 | 3:07 | 5 min 42 s |
+The same reads from a workstation are in [2. Maven](03-maven.md#resolve-it-back),
+[3. npm](04-npm.md#resolve-it-back) and [5. Helm chart](06-helm-chart.md#push-as-oci).
 
 ## Running it against your own fork
 

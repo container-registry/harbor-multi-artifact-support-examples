@@ -10,9 +10,8 @@ See [docs/concepts.md](../../docs/concepts.md) for why the two are separate.
 
 ## Prerequisites
 
-- 8gcr 2.16 with *Multi-Format Artifacts* (an opt-in commercial feature of 8gcr) enabled, admin credentials
-- Maven 3.9 with a JDK 17+, or Docker (the commands below ran in `maven:3.9-eclipse-temurin-21`), Python 3.10+
-- On 8gcr builds newer than v2.16.0, package paths are `/pkg/maven/` instead of `/maven/`: edit `settings.xml` and `pom.xml`, and run `setup.py` with `PKG_ROOT=/pkg`.
+- 8gcr 2.16.1 or later with *Package Repositories* (an opt-in commercial feature of 8gcr) enabled, admin credentials
+- Maven 3.9 with a JDK 17+, or Docker with `maven:3.9-eclipse-temurin-21` (the commands below ran with Maven 3.9.16 on JDK 18), Python 3.10+
 
 ## Setup
 
@@ -28,22 +27,22 @@ $ ./setup.py
   ok authenticated
 
 ==> Proxy and hosted project
-  ok endpoint maven-central id=2 maven -> https://repo1.maven.org/maven2
+  ok endpoint maven-central id=7 maven -> https://repo1.maven.org/maven2
   ok project maven-central (proxy cache of maven-central, public=true)
   ok project example-maven (hosted, public)
 
 ==> Robot that may publish to the hosted project
-  ok robot robot$example-maven id=8, secret rotated and written to .robot.env (mode 600)
-    resolve -> https://demo.container-registry.com/maven/maven-central
-    publish -> https://demo.container-registry.com/maven/example-maven
+  ok robot robot$example-maven id=6, secret rotated and written to .robot.env (mode 600)
+    resolve -> https://demo.container-registry.com/pkg/maven/maven-central
+    publish -> https://demo.container-registry.com/pkg/maven/example-maven
 
 ==> Done
 ```
 
 The sample's [`.mvn/settings.xml`](sample/.mvn/settings.xml) mirrors everything
-to `${env.HARBOR_URL}/maven/maven-central` (`mirrorOf *,!example-hosted`) and
+to `${env.HARBOR_URL}/pkg/maven/maven-central` (`mirrorOf *,!example-hosted`) and
 reads the deploy credentials from `HARBOR_ROBOT_USER` and `HARBOR_ROBOT_SECRET`;
-[`pom.xml`](sample/pom.xml) deploys to `${env.HARBOR_URL}/maven/example-maven`
+[`pom.xml`](sample/pom.xml) deploys to `${env.HARBOR_URL}/pkg/maven/example-maven`
 under the id `example-hosted`. `mirrorOf *` rather than `central` also catches repositories
 that third-party POMs declare. The hosted project is deliberately not a
 resolution source: a build that does not consume your own artifacts would ask
@@ -60,26 +59,25 @@ $ set -a; . ../.robot.env; set +a
 $ mvn -B -q -s .mvn/settings.xml versions:set -DnewVersion="0.1.$(date +%Y%m%d%H%M%S)" -DgenerateBackupPoms=false
 $ mvn -B -s .mvn/settings.xml deploy
 ...
-[INFO] Uploaded to example-hosted: https://demo.container-registry.com/maven/example-maven/com/example/hello/0.1.20261120161140/hello-0.1.20261120161140.pom (892 B at 87 B/s)
-[INFO] Uploaded to example-hosted: https://demo.container-registry.com/maven/example-maven/com/example/hello/0.1.20261120161140/hello-0.1.20261120161140.jar (2.4 kB at 245 B/s)
-[INFO] Uploaded to example-hosted: https://demo.container-registry.com/maven/example-maven/com/example/hello/maven-metadata.xml (406 B at 5.6 kB/s)
+[INFO] Uploaded to example-hosted: https://demo.container-registry.com/pkg/maven/example-maven/com/example/hello/0.1.20261209214953/hello-0.1.20261209214953.pom (896 B at 62 B/s)
+[INFO] Uploaded to example-hosted: https://demo.container-registry.com/pkg/maven/example-maven/com/example/hello/0.1.20261209214953/hello-0.1.20261209214953.jar (2.4 kB at 268 B/s)
+[INFO] Uploaded to example-hosted: https://demo.container-registry.com/pkg/maven/example-maven/com/example/hello/maven-metadata.xml (406 B at 4.2 kB/s)
 [INFO] BUILD SUCCESS
-[INFO] Total time:  01:00 min
+[INFO] Total time:  01:07 min
 $ grep -rhoE '>[a-z0-9-]+=' ~/.m2/repository --include=_remote.repositories | sort | uniq -c
- 321 >example-proxy=
+ 323 >example-proxy=
 ```
 
-All 321 files the build needed, plugins included, came through the proxy.
+All 323 files the build needed, plugins included, came through the proxy.
 
 Read it back with an empty local repository, naming the hosted project
 explicitly (both projects are public, no credential needed):
 
 ```console
 $ mvn -B -s .mvn/settings.xml dependency:get -Dtransitive=false \
-    -DremoteRepositories=example-hosted::default::$HARBOR_URL/maven/example-maven \
-    -Dartifact=com.example:hello:0.1.20261120161140
-[INFO] Downloaded from example-hosted: https://demo.container-registry.com/maven/example-maven/com/example/hello/0.1.20261120161140/hello-0.1.20261120161140.pom (892 B at 2.0 kB/s)
-[INFO] Downloaded from example-hosted: https://demo.container-registry.com/maven/example-maven/com/example/hello/0.1.20261120161140/hello-0.1.20261120161140.jar (2.4 kB at 3.8 kB/s)
+    -DremoteRepositories=example-hosted::default::$HARBOR_URL/pkg/maven/example-maven \
+    -Dartifact=com.example:hello:0.1.20261209214953
+[INFO] Downloaded from example-hosted: https://demo.container-registry.com/pkg/maven/example-maven/com/example/hello/0.1.20261209214953/hello-0.1.20261209214953.jar (2.4 kB at 4.8 kB/s)
 [INFO] BUILD SUCCESS
 ```
 
